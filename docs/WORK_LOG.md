@@ -119,3 +119,9 @@
 - JPA 의존성·매핑·감사 설정과 H2를 제거했다. 통합 테스트는 Flyway가 구성한 PostgreSQL 테스트 스키마에서 실행한다. GitHub Actions의 검증 및 이미지 빌드 작업에도 PostgreSQL 서비스를 추가했다.
 - Java 25에서 PostgreSQL 마이그레이션 검증을 포함한 Maven clean verify 및 실행 JAR 생성에 성공했다. 30개 중 28개 통과, 선택 실행인 RAG 평가 2개 제외.
 - GitHub CI 첫 실행에서 초기 DB에 pgvector 확장이 설치되지 않아 벡터 검색 테스트가 실패했다. 벡터 통합 테스트가 실행 전에 테스트 DB의 public 스키마에 확장을 설치하도록 수정했다. 새 PostgreSQL 임시 데이터베이스에서 28개 통과, 선택 RAG 평가 2개 제외를 재확인했다.
+
+## 2026-12-07 — 공개 경로와 배포 커밋 확인
+
+- Render 공개 API에서 상태 및 OpenAPI 200, Vercel Origin의 RAG 요청 CORS 사전 요청 200, 비로그인 RAG 요청 401을 확인했다. GitHub와 Google 로그인 진입이 각각 302를 반환했고 HTTPS 운영 콜백 경로가 일치했다.
+- 운영 헬스 체크만으로는 실행 중인 커밋을 식별할 수 있어야 한다는 요구를 충족할 수 없어 Actuator info에 Render 커밋 값을 추가했다. 이 값을 비교하는 명령을 배포 문서에 기록했다.
+- Java 25와 PostgreSQL에서 Maven verify를 실행했다. 공개 배포 정보 응답 테스트를 포함해 29개 통과, 선택 RAG 평가 2개 제외.

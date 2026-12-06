@@ -56,7 +56,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+@SpringBootTest(properties = "info.build.revision=fixture-revision")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class DevMateApplicationTests {
@@ -386,6 +386,13 @@ class DevMateApplicationTests {
 
     @Autowired
     private MockMvc http;
+
+    @Test
+    void deploymentInfoReportsTheConfiguredRevisionWithoutAuthentication() throws Exception {
+        http.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.build.revision").value("fixture-revision"));
+    }
 
     @Test
     void swaggerDocumentsProtectedProjectEndpoints() throws Exception {

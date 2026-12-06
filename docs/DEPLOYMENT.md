@@ -36,3 +36,19 @@ Vercel에는 DevMate-frontend를 연결하고 VITE_API_BASE_URL을 Render의 HTT
 ## main 병합 기준
 
 `modernization`에서 백엔드 CI, 이미지 빌드, PostgreSQL 마이그레이션, 배포 헬스 체크를 확인하고 최신 프론트엔드와 주요 사용자 흐름을 검증합니다. 변경 검토와 남은 범위의 완료 후 `main`을 대상으로 PR을 병합합니다. 병합 직후 Render의 연결 브랜치를 `main`으로 전환하고 새 배포와 OAuth 경로를 다시 확인합니다.
+
+## 실행 중인 백엔드 커밋 확인
+
+GitHub CI가 성공한 뒤 Render에서 배포가 완료되면 공개 API의 `/actuator/info` 응답에 포함된 `build.revision`을 확인합니다. 값이 검증 대상 GitHub 커밋과 일치해야 해당 버전의 기능 검증을 시작할 수 있습니다. `/actuator/health`의 UP 응답은 프로세스 상태를 나타냅니다.
+
+```powershell
+$api = 'https://devmate-api-demo.onrender.com'
+$health = Invoke-RestMethod "$api/actuator/health"
+$revision = (Invoke-RestMethod "$api/actuator/info").build.revision
+$expected = (git rev-parse origin/modernization).Trim()
+if ($health.status -ne 'UP' -or $revision -ne $expected) {
+    throw 'Render 상태 또는 배포 커밋을 확인하세요.'
+}
+```
+
+`main`으로 브랜치를 전환한 뒤에는 `origin/main`의 커밋과 비교합니다.
