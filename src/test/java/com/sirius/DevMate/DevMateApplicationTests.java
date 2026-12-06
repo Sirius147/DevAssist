@@ -255,12 +255,56 @@ class DevMateApplicationTests {
 
             authenticate(leader);
             applicationService.processApplication(projectId, pending, true);
-            assertThat(project.getProjectStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
+            assertThat(jdbc.queryForObject("SELECT project_status FROM project WHERE project_id = ?", String.class, projectId))
+                    .isEqualTo("IN_PROGRESS");
             assertThat(project.getCurrentSize()).isEqualTo(2);
             assertThat(applications.listByUser(applicant.getUserId()).getFirst().applicationStatus())
                     .isEqualTo(ApplicationStatus.APPROVAL);
-            assertThat(project.getMemberships()).hasSize(2)
-                    .allMatch(member -> member.getMembershipStatus() == MembershipStatus.PARTICIPATION);
+            assertThat(jdbc.queryForList("SELECT membership_status FROM membership WHERE project_id = ?", String.class, projectId))
+                    .containsExactly("PARTICIPATION", "PARTICIPATION");
+            assertThat(inbox.lockUnread(applicant.getUserId()).stream()
+                    .filter(note -> note.type() == NotificationType.PROJECT_START)).hasSize(1);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> projectService.startProjectAsLeader(projectId))
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThat(inbox.lockUnread(applicant.getUserId()).stream()
+                    .filter(note -> note.type() == NotificationType.PROJECT_START)).hasSize(1);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @Transactional
+    void manualStartAndCompletionKeepDroppedMembersOutOfTheProject() {
+        Project project = persistProject();
+        project.changeProjectStatus(ProjectStatus.RECRUITING);
+        User leader = User.builder().provider(OAuth2Provider.GITHUB)
+                .providerId("manual-start-leader").role("USER").build();
+        User dropped = User.builder().provider(OAuth2Provider.GITHUB)
+                .providerId("manual-start-dropped").role("USER").build();
+        entityManager.persist(leader);
+        entityManager.persist(dropped);
+        Membership leadership = Membership.builder().user(leader).project(project)
+                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build();
+        entityManager.persist(leadership);
+        project.getMemberships().add(leadership);
+        entityManager.persist(Membership.builder().user(dropped).project(project)
+                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.DROP).build());
+        entityManager.flush();
+
+        long projectId = project.getProjectId();
+        try {
+            authenticate(leader);
+            projectService.startProjectAsLeader(projectId);
+            projectService.completeProject(projectId);
+
+            assertThat(jdbc.queryForObject("SELECT project_status FROM project WHERE project_id = ?", String.class, projectId))
+                    .isEqualTo("COMPLETED");
+            assertThat(jdbc.queryForObject("SELECT membership_status FROM membership WHERE project_id = ? AND user_id = ?",
+                    String.class, projectId, dropped.getUserId())).isEqualTo("DROP");
+            assertThat(inbox.lockUnread(dropped.getUserId())).isEmpty();
+            assertThat(inbox.lockUnread(leader.getUserId())).extracting(note -> note.type())
+                    .containsExactly(NotificationType.PROJECT_START);
         } finally {
             SecurityContextHolder.clearContext();
         }

@@ -1,7 +1,6 @@
 package com.sirius.DevMate.service.user;
 
 import com.sirius.DevMate.domain.common.project.MembershipRole;
-import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.domain.common.sys.NotificationType;
 import com.sirius.DevMate.domain.common.project.Position;
 import com.sirius.DevMate.domain.join.Membership;
@@ -14,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 
 @Service
 @Transactional
@@ -67,13 +65,9 @@ public class NotificationService {
                 "프로젝트" + project.getTitle() + " 에 참가 승인 되었습니다");
     }
 
-    public void notifyProjectStartNotification(List<Membership> memberships) {
-        for (Membership membership : memberships) {
-            membership.changeMembershipStatus(MembershipStatus.PARTICIPATION);
-            createNotification(membership.getUser(), NotificationType.PROJECT_START,
-                    "프로젝트" + membership.getProject().getTitle() + "(이)가 시작하였습니다! " +
-                            "내 프로젝트 창에서 확인하세요");
-        }
+    public void notifyProjectStart(long projectId, String title) {
+        notifications.notifyProjectStart(projectId,
+                "프로젝트" + title + "(이)가 시작하였습니다! 내 프로젝트 창에서 확인하세요");
     }
 
     public void notifyApplicationRejectedNotification(User applicant, Project project) {

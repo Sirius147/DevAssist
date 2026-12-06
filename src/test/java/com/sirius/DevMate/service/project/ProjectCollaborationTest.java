@@ -7,6 +7,7 @@ import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.controller.dto.request.ReviewContentDto;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.domain.user.User;
+import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
 import com.sirius.DevMate.service.user.UserService;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ class ProjectCollaborationTest {
     private final UserService users = mock(UserService.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final ProjectReviewMapper reviews = mock(ProjectReviewMapper.class);
-    private final ProjectService service = new ProjectService(users, null, null, projects, null, mock(ProjectDocumentMapper.class), mock(ProjectTodoMapper.class), reviews, mock(ProjectSearchMapper.class));
+    private final ProjectLifecycleMapper lifecycle = mock(ProjectLifecycleMapper.class);
+    private final ProjectService service = new ProjectService(users, null, null, projects, null, mock(ProjectDocumentMapper.class), mock(ProjectTodoMapper.class), reviews, mock(ProjectSearchMapper.class), lifecycle, null);
 
     @Test
     void nonParticipantCannotReadProjectDocuments() {
@@ -64,13 +66,13 @@ class ProjectCollaborationTest {
                 .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build());
         project.getMemberships().add(Membership.builder().user(member)
                 .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.PARTICIPATION).build());
-        when(projects.findById(1L)).thenReturn(project);
+        when(projects.lockById(1L)).thenReturn(project);
         when(users.getUser()).thenReturn(member);
 
         assertThatThrownBy(() -> service.completeProject(1L)).isInstanceOf(AccessDeniedException.class);
         when(users.getUser()).thenReturn(leader);
+        when(lifecycle.transition(1L, ProjectStatus.IN_PROGRESS, ProjectStatus.COMPLETED)).thenReturn(1, 0);
         service.completeProject(1L);
-        org.assertj.core.api.Assertions.assertThat(project.getProjectStatus()).isEqualTo(ProjectStatus.COMPLETED);
         assertThatThrownBy(() -> service.completeProject(1L)).isInstanceOf(ResponseStatusException.class);
     }
 

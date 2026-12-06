@@ -13,6 +13,8 @@ import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.ProjectException;
 import com.sirius.DevMate.exception.UserNotFound;
 import com.sirius.DevMate.repository.join.MembershipRepository;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
+import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
 import com.sirius.DevMate.repository.project.ProjectDocumentMapper;
 import com.sirius.DevMate.repository.project.ProjectTodoMapper;
@@ -45,6 +47,8 @@ public class ProjectService {
     private final ProjectTodoMapper todoMapper;
     private final ProjectReviewMapper reviewMapper;
     private final ProjectSearchMapper searchMapper;
+    private final ProjectLifecycleMapper lifecycle;
+    private final MembershipProjectMapper projectMemberships;
     private static final Integer LIST_SIZE = 10;
 
     public void newProject(NewProjectDto newProjectDto) throws UserNotFound, ProjectException {
@@ -182,25 +186,33 @@ public class ProjectService {
 
 
     public void completeProject(Long projectId) {
-        Project project = requireLeader(projectId);
-        requireStatus(project, ProjectStatus.IN_PROGRESS);
-        project.completeProject();
+        requireLockedLeader(projectId);
+        transition(projectId, ProjectStatus.IN_PROGRESS, ProjectStatus.COMPLETED);
     }
 
     public void startProjectAsLeader(Long projectId) {
-        requireLeader(projectId);
-        endRecruitingStartProject(projectId);
+        startProject(requireLockedLeader(projectId));
     }
 
     public void endRecruitingStartProject(Long projectId) {
-        Project project = projectRepository.findById(projectId);
-        requireStatus(project, ProjectStatus.RECRUITING);
-        project.changeProjectStatus(ProjectStatus.IN_PROGRESS);
-        membershipService.updateProjectMembershipStatus(project);
+        Project project = projectRepository.lockById(projectId);
+        if (project == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
+        }
+        startProject(project);
+    }
 
-        notificationService.notifyProjectStartNotification(project.getMemberships());
+    private void startProject(Project project) {
+        long projectId = project.getProjectId();
+        transition(projectId, ProjectStatus.RECRUITING, ProjectStatus.IN_PROGRESS);
+        projectMemberships.activateWaiting(projectId);
+        notificationService.notifyProjectStart(projectId, project.getTitle());
+    }
 
-
+    private void transition(long projectId, ProjectStatus expected, ProjectStatus next) {
+        if (lifecycle.transition(projectId, expected, next) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서 프로젝트 상태를 변경할 수 없습니다.");
+        }
     }
 
     public PageList<ReviewResponseDto> getPeerReview(Long projectId) {
@@ -233,8 +245,11 @@ public class ProjectService {
         return project;
     }
 
-    private Project requireLeader(Long projectId) {
-        Project project = requireParticipant(projectId);
+    private Project requireLockedLeader(Long projectId) {
+        Project project = projectRepository.lockById(projectId);
+        if (project == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
+        }
         Long userId = userService.getUser().getUserId();
         boolean leader = project.getMemberships().stream()
                 .anyMatch(membership -> userId.equals(membership.getUser().getUserId())

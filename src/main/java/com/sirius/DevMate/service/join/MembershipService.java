@@ -54,11 +54,4 @@ public class MembershipService {
         return membershipRepository.findByUserId(userId, projectId);
     }
 
-    public void updateProjectMembershipStatus(Project project) {
-
-        List<Membership> memberships = project.getMemberships();
-        for (Membership membership : memberships) {
-            membership.changeMembershipStatus(MembershipStatus.PARTICIPATION);
-        }
-    }
 }

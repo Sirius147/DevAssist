@@ -28,6 +28,15 @@ public interface NotificationInboxMapper {
             """)
     boolean hasUnread(long userId);
 
+    @Insert("""
+            INSERT INTO notification
+                (notification_id, user_id, notification_type, content, checked, created_at, updated_at)
+            SELECT nextval('notification_seq'), user_id, 'PROJECT_START', #{content}, false,
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            FROM membership WHERE project_id = #{projectId} AND membership_status = 'PARTICIPATION'
+            """)
+    void notifyProjectStart(@Param("projectId") long projectId, @Param("content") String content);
+
     @Select("""
             SELECT notification_id, notification_type, content, created_at
             FROM notification
