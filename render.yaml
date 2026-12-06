@@ -12,6 +12,8 @@ services:
         value: framework
       - key: DEVMATE_FLYWAY_LOCATIONS
         value: classpath:db/migration,classpath:db/demo
+      - key: DEVMATE_RAG_VECTOR_ENABLED
+        value: "true"
       - key: JAVA_TOOL_OPTIONS
         value: "-XX:MaxRAMPercentage=65"
       - key: DEVMATE_DB_HOST

@@ -111,10 +111,23 @@ class PostgresMigrationTest {
         try {
             var demo = Flyway.configure().dataSource(url, username, password).schemas(schema)
                     .locations("classpath:db/migration", "classpath:db/demo").load();
-            assertThat(demo.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(demo.migrate().migrationsExecuted).isEqualTo(8);
             assertThat(demo.migrate().migrationsExecuted).isZero();
-            assertThat(jdbc(schema).queryForObject("SELECT count(*) FROM project WHERE project_id < 0", Long.class))
+            JdbcTemplate jdbc = jdbc(schema);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM project WHERE project_id < 0", Long.class))
+                    .isEqualTo(7);
+            assertThat(jdbc.queryForList("SELECT DISTINCT project_status FROM project", String.class))
+                    .containsExactlyInAnyOrder("RECRUITING", "IN_PROGRESS", "COMPLETED");
+            assertThat(jdbc.queryForObject("SELECT content FROM knowledge_document WHERE document_id = -814", String.class))
+                    .contains("HTTP 409");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM doc WHERE project_id = -213", Long.class))
                     .isEqualTo(3);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM to_do_list WHERE project_id = -213 AND NOT done", Long.class))
+                    .isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM review WHERE project_id = -214", Long.class))
+                    .isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT '[1,0]'::vector <=> '[1,0]'::vector", Double.class))
+                    .isZero();
         } finally {
             drop(schema);
         }
