@@ -8,12 +8,10 @@ import com.sirius.DevMate.controller.dto.response.*;
 import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.domain.common.project.ProjectStatus;
 import com.sirius.DevMate.domain.common.sys.OAuth2Provider;
-import com.sirius.DevMate.domain.common.user.StackType;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import com.sirius.DevMate.repository.join.MembershipProjectMapper;
-import com.sirius.DevMate.domain.user.Stack;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.UserNotFound;
 import com.sirius.DevMate.repository.user.StackRepository;
@@ -31,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -101,37 +98,20 @@ public class UserService {
     }
 
     public void setStack(List<StackSetUpDto> stackSetUpDtoList) throws UserNotFound {
-        User user = getUser();
-
-        if (stackSetUpDtoList == null) return;
-
-        for (StackSetUpDto s : stackSetUpDtoList) {
-            Stack newStack = Stack.builder()
-                    .stackName(s.getStackName())
-                    .stackType(s.getStackType())
-                    .user(user)
-                    .build();
-            stackRepository.save(newStack);
-            user.getStacks().add(newStack);
+        long userId = getUser().getUserId();
+        if (stackSetUpDtoList == null || stackSetUpDtoList.isEmpty()) {
+            return;
         }
-    }
-
-    public void removeStack(Stack stack) throws UserNotFound {
-        User loginUser = getUser();
-        loginUser.getStacks().remove(stack);
-        stackRepository.deleteByUser(loginUser);
+        stackRepository.lockOwner(userId);
+        for (StackSetUpDto stack : stackSetUpDtoList) {
+            stackRepository.insert(userId, stack.getStackType(), stack.getStackName());
+        }
     }
 
     public MyPageDto getMyPage() throws UserNotFound {
         User loginUser = getUser();
 
-        List<StackResponseDto> stackResponseDtos = new ArrayList<>();
-
-        for (Stack stack : loginUser.getStacks()) {
-            stackResponseDtos.add(new StackResponseDto(stack.getStackType(), stack.getStackName()));
-        }
-
-        return new  MyPageDto(loginUser.getName(),
+        return new MyPageDto(loginUser.getName(),
                 loginUser.getEmail(),
                 loginUser.getNickname(),
                 loginUser.getIntro(),
@@ -141,7 +121,7 @@ public class UserService {
                 loginUser.getPreferredAtmosphere(),
                 loginUser.getPreferredCollaborateStyle(),
                 loginUser.getPosition(),
-                 stackResponseDtos);
+                 stackRepository.findByUser(loginUser.getUserId()));
     }
 
     public void setProfile(UpdateProfileDto updateProfileDto) throws UserNotFound {
@@ -153,96 +133,17 @@ public class UserService {
         user.setPreferredCollaborateStyle(updateProfileDto.collaborateStyle());
         user.setPosition(updateProfileDto.position());
 
-        for (StackSetUpDto stackSetUpDto : updateProfileDto.stackSetUpDtos()) {
-            switch (stackSetUpDto.getStackType()) {
-                case StackType.LANGUAGE -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.LANGUAGE);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.LANGUAGE, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.LANGUAGE)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DB -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DB);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DB, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DB)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.FRAMEWORK -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.FRAMEWORK);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.FRAMEWORK, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.FRAMEWORK)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.IDE -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.IDE);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.IDE, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.IDE)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DEPLOY -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DEPLOY);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DEPLOY, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DEPLOY)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DESIGN -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DESIGN);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DESIGN, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DESIGN)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
+        var stacks = updateProfileDto.stackSetUpDtos();
+        if (stacks == null || stacks.isEmpty()) {
+            return;
+        }
+        long userId = user.getUserId();
+        stackRepository.lockOwner(userId);
+        for (StackSetUpDto stack : stacks) {
+            if (stackRepository.updateFirst(userId, stack.getStackType(), stack.getStackName()) == 0) {
+                stackRepository.insert(userId, stack.getStackType(), stack.getStackName());
             }
         }
-
-
     }
 
 //    public List<MembershipDto> getMemberShips() throws UserNotFound {

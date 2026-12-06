@@ -1,67 +1,43 @@
 package com.sirius.DevMate.repository.user;
 
+import com.sirius.DevMate.controller.dto.response.StackResponseDto;
 import com.sirius.DevMate.domain.common.user.StackType;
-import com.sirius.DevMate.domain.user.Stack;
-import com.sirius.DevMate.domain.user.User;
-import jakarta.persistence.EntityManager;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Repository;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
-import java.util.Optional;
 
-@Slf4j
-@Repository
-@RequiredArgsConstructor
-public class StackRepository {
+@Mapper
+public interface StackRepository {
+    @Select("SELECT user_id FROM users WHERE user_id = #{userId} FOR UPDATE")
+    long lockOwner(long userId);
 
-    private final EntityManager em;
+    @Select("SELECT stack_type, stack_name FROM stack WHERE user_id = #{userId} ORDER BY stack_id")
+    List<StackResponseDto> findByUser(long userId);
 
-    public Stack save(Stack stack) {
-        if (stack.getStackId() == null) {
-            em.persist(stack);
-            return stack;
-        } else {
-            em.merge(stack);
-            return stack;
-        }
-    }
+    @Insert("""
+            INSERT INTO stack (stack_id, user_id, stack_type, stack_name)
+            SELECT nextval('stack_seq'), #{userId}, #{type}, #{name}
+            WHERE NOT EXISTS (
+                SELECT 1 FROM stack WHERE user_id = #{userId}
+                  AND stack_type IS NOT DISTINCT FROM #{type} AND stack_name = #{name}
+            )
+            """)
+    void insert(@Param("userId") long userId, @Param("type") StackType type, @Param("name") String name);
 
-    public List<Stack> findAllStack() {
-        return em.createQuery("select s from Stack s order by s.id asc", Stack.class)
-                .getResultList();
-    }
-
-    public void deleteByUser(User user) {
-        em.createQuery("delete from Stack s where s.user = :user")
-                .setParameter("user", user)
-                .executeUpdate();
-    }
-
-    public List<Stack> findByUser(User user) {
-        return em.createQuery("select s from Stack s where s.user = :user", Stack.class)
-                .setParameter("user", user)
-                .getResultList();
-    }
-
-    public Optional<Stack> findSpecificStack(User user, StackType stackType) {
-        return em.createQuery("select s from Stack s where s.user = :user and " +
-                "s.stackType = :stackType", Stack.class)
-                        .setParameter("user",user)
-                        .setParameter("stackType",stackType)
-                .setMaxResults(1)
-                .getResultList()
-                .stream()
-                .findFirst();
-    }
-
-    public void setSpecificStack(User user, StackType stackType, String stackName) {
-        em.createQuery("select s from Stack s where s.user = :user and " +
-                        "s.stackType = :stackType", Stack.class)
-                .setParameter("user",user)
-                .setParameter("stackType",stackType)
-                .getSingleResult()
-                .setStackName(stackName);
-    }
+    @Update("""
+            UPDATE stack SET stack_name = #{name}
+            WHERE stack_id = (
+                SELECT stack_id FROM stack WHERE user_id = #{userId} AND stack_type = #{type}
+                ORDER BY stack_id LIMIT 1
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM stack
+                WHERE user_id = #{userId} AND stack_type = #{type} AND stack_name = #{name}
+            )
+            """)
+    int updateFirst(@Param("userId") long userId, @Param("type") StackType type, @Param("name") String name);
 }

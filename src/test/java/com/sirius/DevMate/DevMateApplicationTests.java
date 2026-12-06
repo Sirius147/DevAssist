@@ -37,6 +37,8 @@ import com.sirius.DevMate.repository.project.ProjectDocumentMapper;
 import com.sirius.DevMate.domain.common.sys.OAuth2Provider;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.repository.user.NotificationInboxMapper;
+import com.sirius.DevMate.domain.common.user.StackType;
+import com.sirius.DevMate.repository.user.StackRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -69,6 +71,28 @@ class DevMateApplicationTests {
 
     @Autowired
     private NotificationInboxMapper inbox;
+
+    @Autowired
+    private StackRepository stacks;
+
+    @Test
+    @Transactional
+    void stackWritesKeepLegacyDuplicatesAndSkipRepeatedNames() {
+        User owner = User.builder().provider(OAuth2Provider.GITHUB)
+                .providerId("stack-fixture").role("USER").build();
+        entityManager.persist(owner);
+        entityManager.flush();
+
+        long userId = owner.getUserId();
+        stacks.lockOwner(userId);
+        stacks.insert(userId, StackType.LANGUAGE, "Java");
+        stacks.insert(userId, StackType.LANGUAGE, "Kotlin");
+        stacks.insert(userId, StackType.LANGUAGE, "Kotlin");
+        assertThat(stacks.updateFirst(userId, StackType.LANGUAGE, "Kotlin")).isZero();
+        assertThat(stacks.updateFirst(userId, StackType.LANGUAGE, "Scala")).isOne();
+        assertThat(stacks.findByUser(userId)).extracting(row -> row.stackName()).containsExactly("Scala", "Kotlin");
+        assertThat(stacks.findByUser(userId + 1)).isEmpty();
+    }
 
     @Test
     @Transactional
