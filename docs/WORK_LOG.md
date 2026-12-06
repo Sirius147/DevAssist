@@ -77,3 +77,4 @@
 | RAG 답변 품질 전후 비교 | 짧은 청크 BM25 기준선을 먼저 실행하고 겹침·청크 확대·하이브리드 순으로 비교했다. 상위 3개를 사용하는 하이브리드 정책을 적용했다. | 실제 OpenAI·PostgreSQL 평가에서 필수 사실과 예상 출처 충족 2/4 → 4/4, 근거 부족 안내 1/1 유지. 평균 1,270 → 2,044ms. 전체 결과와 한계는 RAG_EVALUATION.md에 기록. |
 | GitHub·배포 준비 | 백엔드 modernization과 독립 비공개 프론트엔드 저장소를 푸시했다. 로컬 운영 이미지와 호스트용 설정, GHCR 게시 워크플로를 추가했다. | 프론트 원격 CI 성공. 백엔드 Maven 테스트 20개 통과, 선택 평가 5개 제외. 실제 운영 프로필 컨테이너에서 Flyway v5·health UP·OpenAPI 확인. Vercel 팀 접근 승인과 백엔드 호스트 선정 대기. |
 | Render 배포 경로 | Vercel 팀 조회 복구를 확인했다. Render 무료 Docker 웹 서비스·PostgreSQL 17·Key Value를 정의하는 Blueprint를 추가하고 관리형 Redis URL 및 DB 연결 설정을 구현했다. GHCR 기존 패키지의 push 403은 저장소 출처 라벨을 붙인 새 패키지 이름으로 재시도한다. | Blueprint YAML 파싱 및 Maven clean verify 성공. Render 워크스페이스 연결과 원격 배포는 미검증. |
+| Render 공개 백엔드 | 사용자가 등록한 Render Blueprint의 공개 Actuator와 Swagger JSON 응답을 확인했다. OAuth 인증 시작에서 이전 도메인으로 전송되던 고정 콜백을 제거했다. | 공개 health UP, OpenAPI DevMate API 확인. 새 Render 리비전의 콜백과 Vercel CORS 검증 대기. Vercel 팀 접근은 정상이나 비공개 GitHub 저장소 접근은 미승인. |
