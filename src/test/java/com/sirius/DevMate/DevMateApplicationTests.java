@@ -523,6 +523,56 @@ class DevMateApplicationTests {
                 .andExpect(jsonPath("$.message").value("이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요."));
     }
 
+    @Test
+    @Transactional
+    void applicationSubmissionNotifiesTheLeaderAndOnlyTheRecipientCanReadIt() throws Exception {
+        Project project = persistProject(ProjectStatus.RECRUITING);
+        User leader = directoryUser("inbox-project-leader", "inbox-leader@example.test", "알림팀장");
+        User applicant = directoryUser("inbox-project-applicant", "inbox-applicant@example.test", "알림지원자");
+        long projectId = project.getProjectId();
+        memberProjects.create(projectId, leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
+        String applicantBearer = "Bearer " + tokens.issueAccessToken(applicant.getUserId(), "USER");
+        String leaderBearer = "Bearer " + tokens.issueAccessToken(leader.getUserId(), "USER");
+        String unread = "/main/notifications/unread";
+        String history = "/main/notifications/inbox";
+        String markRead = "/main/notifications/{notificationId}/read";
+
+        http.perform(get(unread)).andExpect(status().isUnauthorized());
+        http.perform(get(unread).header("Authorization", leaderBearer))
+                .andExpect(jsonPath("$.unread").value(false));
+        http.perform(post("/main/apply/{projectId}", projectId).header("Authorization", applicantBearer)
+                        .param("position", "FRONTEND").param("content", "알림 검증용 지원서"))
+                .andExpect(status().isOk());
+        http.perform(post("/main/apply/{projectId}", projectId).header("Authorization", applicantBearer)
+                        .param("position", "FRONTEND").param("content", "중복 지원서"))
+                .andExpect(status().isConflict());
+        http.perform(get(unread).header("Authorization", leaderBearer))
+                .andExpect(jsonPath("$.unread").value(true));
+
+        var leaderId = jdbc.queryForObject("SELECT notification_id FROM notification WHERE user_id = ?",
+                Long.class, leader.getUserId());
+        http.perform(get(history).header("Authorization", leaderBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(leaderId))
+                .andExpect(jsonPath("$.content[0].type").value("APPLICATION_SUBMITTED"))
+                .andExpect(jsonPath("$.content[0].content").value(
+                        "새 지원서가 도착했습니다. " + project.getTitle() + " · 알림지원자 (FRONTEND). 내 모집 관리에서 확인하세요."))
+                .andExpect(jsonPath("$.content[0].read").value(false));
+        http.perform(get(unread).header("Authorization", leaderBearer))
+                .andExpect(jsonPath("$.unread").value(true));
+        http.perform(patch(markRead, leaderId).header("Authorization", applicantBearer))
+                .andExpect(status().isNotFound());
+        http.perform(patch(markRead, leaderId).header("Authorization", leaderBearer))
+                .andExpect(status().isNoContent());
+        http.perform(patch(markRead, leaderId).header("Authorization", leaderBearer))
+                .andExpect(status().isNoContent());
+        http.perform(get(unread).header("Authorization", leaderBearer))
+                .andExpect(jsonPath("$.unread").value(false));
+        http.perform(get(history).header("Authorization", leaderBearer))
+                .andExpect(jsonPath("$.content[0].read").value(true));
+    }
+
     private User directoryUser(String providerId, String email, String nickname) {
         User user = User.builder().provider(OAuth2Provider.GITHUB).providerId(providerId)
                 .email(email).nickname(nickname).role("USER").build();

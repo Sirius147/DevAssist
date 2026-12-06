@@ -17,6 +17,8 @@ import com.sirius.DevMate.exception.ProjectException;
 import com.sirius.DevMate.service.join.ApplicationService;
 import com.sirius.DevMate.service.project.ProjectService;
 import com.sirius.DevMate.service.user.UserService;
+import com.sirius.DevMate.service.user.NotificationService;
+import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -38,6 +40,7 @@ public class MainController {
     private final ProjectService projectService;
     private final UserService userService;
     private final ApplicationService applicationService;
+    private final NotificationService notificationService;
 
     @ResponseBody
     @GetMapping
@@ -114,6 +117,24 @@ public class MainController {
         return userService.getNotification();
     }
 
+
+    @ResponseBody
+    @GetMapping("/notifications/inbox")
+    public PageList<NotificationInboxMapper.InboxNotification> notificationInbox(@RequestParam(defaultValue = "0") int page) {
+        return notificationService.inbox(page);
+    }
+
+    @ResponseBody
+    @GetMapping("/notifications/unread")
+    public Map<String, Boolean> unreadNotifications() {
+        return Map.of("unread", notificationService.hasUnread());
+    }
+
+    @PatchMapping("/notifications/{notificationId}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void readNotification(@PathVariable long notificationId) {
+        notificationService.read(notificationId);
+    }
 
     @GetMapping("/new-project")
     public ResponseEntity<Void> newProject() {
