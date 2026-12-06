@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -40,13 +41,35 @@ public class ApplicationService {
     private final ApplicationHistoryMapper applications;
     private final UserRepository userRepository;
 
+    public ApplicationEligibility eligibility(long projectId) {
+        Project project = requireProject(projectRepository.findById(projectId));
+        long userId = userService.getUser().getUserId();
+        String blocked = applicationBlock(projectId, userId);
+        if (blocked != null) {
+            return new ApplicationEligibility(List.of(), blocked);
+        }
+        List<Opening> openings = isRecruiting(project)
+                ? Arrays.stream(Position.values())
+                        .map(position -> new Opening(position, slotsLeft(project, position)))
+                        .filter(opening -> opening.remaining() > 0)
+                        .toList()
+                : List.of();
+        return new ApplicationEligibility(openings, openings.isEmpty() ? "현재 모집 중인 포지션이 없습니다." : null);
+    }
+
+    public record ApplicationEligibility(List<Opening> openings, String reason) {}
+    public record Opening(Position position, int remaining) {}
+
     public void newApplication(Long projectId, Position position, String content) {
         Project project = requireProject(projectRepository.lockById(projectId));
-        requireOpening(project, position);
         User applicant = userService.getUser();
-        if (memberships.exists(projectId, applicant.getUserId())
-                || applications.submit(projectId, applicant.getUserId(), position, content) == 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 지원했거나 참여 중인 프로젝트입니다.");
+        String blocked = applicationBlock(projectId, applicant.getUserId());
+        if (blocked != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, blocked);
+        }
+        requireOpening(project, position);
+        if (applications.submit(projectId, applicant.getUserId(), position, content) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 지원한 프로젝트입니다. 내 지원 이력을 확인해 주세요.");
         }
         notificationService.notifyApplicationSubmittedNotifications(applicant, project, position);
     }
@@ -110,15 +133,32 @@ public class ApplicationService {
         if (position == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원 포지션이 필요합니다.");
         }
-        int remaining = switch (position) {
+        if (!isRecruiting(project) || slotsLeft(project, position) <= 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "선택한 포지션은 모집이 마감됐습니다.");
+        }
+    }
+
+    private boolean isRecruiting(Project project) {
+        return project.getProjectStatus() == ProjectStatus.RECRUITING
+                && project.getCurrentSize() < project.getRecruitSize();
+    }
+
+    private int slotsLeft(Project project, Position position) {
+        return switch (position) {
             case BACKEND -> project.getBackendMembers() - project.getCurrentBackend();
             case FRONTEND -> project.getFrontendMembers() - project.getCurrentFrontend();
             case DESIGN -> project.getDesignMembers() - project.getCurrentDesign();
             case PM -> project.getPmMembers() - project.getCurrentPm();
         };
-        if (project.getProjectStatus() != ProjectStatus.RECRUITING
-                || project.getCurrentSize() >= project.getRecruitSize() || remaining <= 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "해당 포지션은 모집 중이 아닙니다.");
+    }
+
+    private String applicationBlock(long projectId, long userId) {
+        if (memberships.exists(projectId, userId)) {
+            return "이미 이 프로젝트의 리더 또는 멤버입니다.";
         }
+        if (applications.exists(projectId, userId)) {
+            return "이미 지원한 프로젝트입니다. 내 지원 이력을 확인해 주세요.";
+        }
+        return null;
     }
 }

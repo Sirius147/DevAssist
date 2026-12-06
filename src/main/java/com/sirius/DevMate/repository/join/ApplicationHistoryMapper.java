@@ -23,6 +23,9 @@ public interface ApplicationHistoryMapper {
             """)
     List<ApplicationResponseDto> listByUser(long userId);
 
+    @Select("SELECT EXISTS (SELECT 1 FROM application WHERE project_id = #{projectId} AND user_id = #{userId})")
+    boolean exists(@Param("projectId") long projectId, @Param("userId") long userId);
+
     record Candidate(long userId, Position position) {}
 
     @Insert("""
