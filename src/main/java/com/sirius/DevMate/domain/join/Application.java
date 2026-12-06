@@ -40,7 +40,7 @@ public class Application extends BaseTimeEntity {
     @Column(nullable = false, length = 30)
     private Position applyPosition;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String content;
 
     @Enumerated(EnumType.STRING)

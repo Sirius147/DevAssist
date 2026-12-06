@@ -1,0 +1,24 @@
+RAG_CASE baseline doc=1 hit=true facts=false citation=false guidance=false mode=GUIDANCE latencyMs=2925
+RAG_CASE baseline doc=2 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=2082
+RAG_CASE baseline doc=3 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1340
+RAG_CASE baseline doc=4 hit=false facts=false citation=false guidance=false mode=GUIDANCE latencyMs=1
+RAG_CASE baseline doc=0 hit=false facts=false citation=false guidance=true mode=GUIDANCE latencyMs=1
+RAG_POLICY baseline size=120 overlap=0 topK=1 chunks=6 hits=3/4 facts=2/4 citations=2/4 guidance=1/1 meanMs=1270
+RAG_CASE overlap-only doc=1 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1242
+RAG_CASE overlap-only doc=2 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1619
+RAG_CASE overlap-only doc=3 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1048
+RAG_CASE overlap-only doc=4 hit=false facts=false citation=false guidance=false mode=GUIDANCE latencyMs=1
+RAG_CASE overlap-only doc=0 hit=false facts=false citation=false guidance=true mode=GUIDANCE latencyMs=1
+RAG_POLICY overlap-only size=120 overlap=30 topK=1 chunks=6 hits=3/4 facts=3/4 citations=3/4 guidance=1/1 meanMs=782
+RAG_CASE larger-chunks doc=1 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1185
+RAG_CASE larger-chunks doc=2 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=845
+RAG_CASE larger-chunks doc=3 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=945
+RAG_CASE larger-chunks doc=4 hit=false facts=false citation=false guidance=false mode=GUIDANCE latencyMs=1
+RAG_CASE larger-chunks doc=0 hit=false facts=false citation=false guidance=true mode=GUIDANCE latencyMs=0
+RAG_POLICY larger-chunks size=1200 overlap=120 topK=1 chunks=4 hits=3/4 facts=3/4 citations=3/4 guidance=1/1 meanMs=595
+RAG_CASE hybrid doc=1 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=3829
+RAG_CASE hybrid doc=2 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1519
+RAG_CASE hybrid doc=3 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1712
+RAG_CASE hybrid doc=4 hit=true facts=true citation=true guidance=false mode=GROUNDED latencyMs=1448
+RAG_CASE hybrid doc=0 hit=false facts=false citation=false guidance=true mode=GUIDANCE latencyMs=1714
+RAG_POLICY hybrid size=1200 overlap=120 topK=3 chunks=4 hits=4/4 facts=4/4 citations=4/4 guidance=1/1 meanMs=2044

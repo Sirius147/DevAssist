@@ -29,6 +29,10 @@ public class JwtTokenService {
 
     public record TokenPair(String access, String refresh){};
 
+    public String issueAccessToken(Long userId, String roles) {
+        return createAccessToken(userId, roles, accessExpSeconds);
+    }
+
     public TokenPair issue(Long userId, String roles) {
         String access = createAccessToken(userId, roles, accessExpSeconds);
         String refresh = createRefreshToken(userId, refreshExpSeconds);

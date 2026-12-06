@@ -3,13 +3,13 @@ package com.sirius.DevMate.service.user;
 import com.sirius.DevMate.domain.common.project.MembershipRole;
 import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.domain.common.sys.NotificationType;
-import com.sirius.DevMate.domain.join.Application;
+import com.sirius.DevMate.domain.common.project.Position;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
-import com.sirius.DevMate.domain.user.Notification;
+import jakarta.persistence.EntityManager;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.ProjectException;
-import com.sirius.DevMate.repository.user.NotificationRepository;
+import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,36 +21,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final NotificationRepository notificationRepository;
+    private final NotificationInboxMapper notifications;
+    private final EntityManager entityManager;
 
-    private Notification createNotification(
-            User user,
-            NotificationType notificationType,
-            String content
-    ) {
-        Notification notification = Notification.builder()
-                .user(user)
-                .notificationType(notificationType)
-                .content(content)
-                .build();
-
-        notificationRepository.save(notification);
-        user.getNotifications().add(notification);
-
-        return notification;
+    private void createNotification(User user, NotificationType type, String content) {
+        // Make pending JPA writes visible to the mapper on the shared transaction.
+        entityManager.flush();
+        notifications.insert(user.getUserId(), type, content);
     }
 
-//    public void expireNotification(Notification notification) throws UserNotFound {
-//        User user = userService.getUser();
-//        user.getNotifications().remove(notification);
-//        notificationRepository.delete(notification);
-//    }
-
-    public void notifyApplicationSubmittedNotifications(User loginUser, Project project, Application application) throws ProjectException {
+    public void notifyApplicationSubmittedNotifications(User loginUser, Project project, Position position) throws ProjectException {
 
         String applicantContent = "프로젝트" + project.getTitle() + "에 지원 완료!";
         String leaderContent = "프로젝트" + project.getTitle() + "에 지원자: " +
-                loginUser.getNickname() + "가 포지션: " + application.getApplyPosition() +
+                loginUser.getNickname() + "가 포지션: " + position +
                 "으로 지원하였습니다!";
 
         User projectLeader = project.getMemberships().
@@ -60,12 +44,12 @@ public class NotificationService {
                 .findFirst()
                 .orElseThrow(() -> new ProjectException("leader Not Found"));
 
-        Notification applicantNotification = createNotification(
+        createNotification(
                 loginUser,
                 NotificationType.APPLICATION_SUBMITTED,
                 applicantContent);
 
-        Notification leaderNotification = createNotification(
+        createNotification(
                 projectLeader,
                 NotificationType.APPLICATION_SUBMITTED,
                 leaderContent
@@ -92,8 +76,8 @@ public class NotificationService {
         }
     }
 
-    public void notifyApplicationRejectedNotification(Application application) {
-        createNotification(application.getUser(), NotificationType.APPLICATION_REJECTED,
-                "지원하신 프로젝트 " + application.getProject().getTitle() + " 에 참여 거부 되었습니다");
+    public void notifyApplicationRejectedNotification(User applicant, Project project) {
+        createNotification(applicant, NotificationType.APPLICATION_REJECTED,
+                "지원하신 프로젝트 " + project.getTitle() + " 에 참여 거부 되었습니다");
     }
 }

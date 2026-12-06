@@ -3,12 +3,12 @@ package com.sirius.DevMate.domain.project;
 import com.sirius.DevMate.domain.common.BaseTimeEntity;
 import com.sirius.DevMate.domain.common.project.CollaborateStyle;
 import com.sirius.DevMate.domain.common.project.ProjectStatus;
+import com.sirius.DevMate.domain.common.project.Position;
 import com.sirius.DevMate.domain.common.user.Regions;
 import com.sirius.DevMate.domain.common.user.SkillLevel;
 import com.sirius.DevMate.domain.join.Application;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.join.Review;
-import com.sirius.DevMate.domain.project.chat.ChatChannel;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -95,9 +95,6 @@ public class Project extends BaseTimeEntity {
     }
     @PreUpdate void preUpdate() { updatedAt = Instant.now(); }
 
-    @OneToOne(mappedBy = "project")
-    private ChatChannel chatChannel;
-
     @OneToMany(mappedBy = "project", fetch = FetchType.LAZY, orphanRemoval = true) @Builder.Default
     private List<Membership> memberships = new ArrayList<>();
 
@@ -115,21 +112,16 @@ public class Project extends BaseTimeEntity {
     private List<Doc> docs = new ArrayList<>();
 
 
-    public void changeCurrentBackend() {
-        this.currentBackend++;
+    public void addApprovedMember(Position position) {
+        switch (position) {
+            case BACKEND -> currentBackend++;
+            case FRONTEND -> currentFrontend++;
+            case DESIGN -> currentDesign++;
+            case PM -> currentPm++;
+        }
+        currentSize++;
     }
 
-    public void changeCurrentFrontend() {
-        this.currentFrontend++;
-    }
-
-    public void changeCurrentDesign() {
-        this.currentDesign++;
-    }
-
-    public void changeCurrentPm() {
-        this.currentPm++;
-    }
 
     public void changeProjectStatus(ProjectStatus projectStatus) {
         this.projectStatus = projectStatus;
@@ -139,7 +131,4 @@ public class Project extends BaseTimeEntity {
         this.projectStatus = ProjectStatus.COMPLETED;
     }
 
-    public void openChatChannel(ChatChannel chatChannel) {
-        this.chatChannel = chatChannel;
-    }
 }

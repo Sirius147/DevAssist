@@ -23,7 +23,7 @@ public class Notification extends BaseTimeEntity {
     private User user;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 32)
     private NotificationType notificationType;
 
     @Column(nullable = false, length = 300)

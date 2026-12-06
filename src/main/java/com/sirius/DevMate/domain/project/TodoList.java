@@ -35,7 +35,7 @@ public class TodoList extends BaseTimeEntity {
     @Column(length = 20)
     private Position position;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String content;
 
     @Enumerated(EnumType.STRING)

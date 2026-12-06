@@ -27,7 +27,7 @@ public class Review {
     @JoinColumn(name = "project_id")
     private Project project;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String content;
 
     @Column(nullable = false)

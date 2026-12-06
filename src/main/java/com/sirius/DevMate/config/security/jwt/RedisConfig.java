@@ -4,6 +4,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.RedisPassword;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 @Configuration
@@ -16,8 +19,18 @@ public class RedisConfig {
     private Integer redisPort;
 
     @Bean
-    public LettuceConnectionFactory lettuceConnectionFactory() {
-        return new LettuceConnectionFactory(redisHost, redisPort);
+    public LettuceConnectionFactory lettuceConnectionFactory(
+            @Value("${spring.redis.password:}") String password,
+            @Value("${spring.redis.ssl:false}") boolean tls) {
+        var server = new RedisStandaloneConfiguration(redisHost, redisPort);
+        if (!password.isBlank()) {
+            server.setPassword(RedisPassword.of(password));
+        }
+        var client = LettuceClientConfiguration.builder();
+        if (tls) {
+            client.useSsl();
+        }
+        return new LettuceConnectionFactory(server, client.build());
     }
 
     @Bean

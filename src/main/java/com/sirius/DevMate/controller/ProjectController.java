@@ -1,5 +1,8 @@
 package com.sirius.DevMate.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.sirius.DevMate.controller.dto.request.*;
 import com.sirius.DevMate.controller.dto.response.*;
 import com.sirius.DevMate.domain.join.Review;
@@ -9,14 +12,16 @@ import com.sirius.DevMate.service.join.ApplicationService;
 import com.sirius.DevMate.service.join.MembershipService;
 import com.sirius.DevMate.service.project.ProjectService;
 import com.sirius.DevMate.service.user.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 
+@Tag(name = "프로젝트 협업")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/my-project")
@@ -52,9 +57,9 @@ public class ProjectController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    @GetMapping("/recruiting/{projectId}/start-project")
+    @PostMapping("/recruiting/{projectId}/start-project")
     public ResponseEntity<?> recruitingEndProjectStart(@PathVariable("projectId") Long projectId) {
-        projectService.endRecruitingStartProject(projectId);
+        projectService.startProjectAsLeader(projectId);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
@@ -74,11 +79,6 @@ public class ProjectController {
         return userService.showParticipatingProjects();
     }
 
-    @GetMapping("/participation/{projectId}/chat-channel")
-    public void getChatChannel() {
-        return;
-    }
-
     @GetMapping("/participation/{projectId}/docs")
     public PageList<DocDto> getProjectDoc(@PathVariable("projectId") Long projectId) {
         return projectService.getDoc(projectId);
@@ -87,18 +87,18 @@ public class ProjectController {
     @PostMapping("/participation/{projectId}/docs")
     public ResponseEntity<Void> newProjectDoc(
             @PathVariable("projectId") Long projectId,
-            @RequestBody NewDocRequestDto newDocRequestDto) {
+            @Valid @RequestBody NewDocRequestDto newDocRequestDto) {
         projectService.createNewDoc(projectId, newDocRequestDto);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
     @PatchMapping("/participation/{projectId}/docs/{docId}")
     public ResponseEntity<Void> updateProjectDoc(
+            @PathVariable("projectId") Long projectId,
             @PathVariable("docId") Long docId,
             @RequestBody UpdateDocRequestDto updateDocRequestDto
     ) {
-        Map<String, Object> requestMapper = updateDocRequestDto.toMap();
-        projectService.updateDoc(docId, requestMapper);
+        projectService.updateDoc(projectId, docId, updateDocRequestDto);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
@@ -115,18 +115,18 @@ public class ProjectController {
 
     @PostMapping("/participation/{projectId}/todoLists")
     public ResponseEntity<?> newProjectTodoList(@PathVariable("projectId") Long projectId,
-                                                @RequestBody NewToDoListRequestDto newToDoListRequestDto) {
+                                                @Valid @RequestBody NewToDoListRequestDto newToDoListRequestDto) {
         projectService.createNewToDoList(projectId, newToDoListRequestDto);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
     @PatchMapping("/participation/{projectId}/todoLists/{todoListId}")
     public ResponseEntity<?> updateProjectTodoList(
+            @PathVariable("projectId") Long projectId,
             @PathVariable("todoListId") Long todoListId,
-            @RequestBody UpdateTodoListRequestDto updateTodoListRequestDto
+            @Valid @RequestBody UpdateTodoListRequestDto updateTodoListRequestDto
     ) {
-        Map<String, Object> map = updateTodoListRequestDto.toMap();
-        projectService.updateTodoList(todoListId, map);
+        projectService.updateTodoList(projectId, todoListId, updateTodoListRequestDto);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
@@ -138,7 +138,7 @@ public class ProjectController {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
-    @GetMapping("/participation/{projectId}/complete")
+    @PostMapping("/participation/{projectId}/complete")
     public ResponseEntity<?> completeProject(@PathVariable("projectId") Long projectId) {
         projectService.completeProject(projectId);
         return new ResponseEntity<>(HttpStatus.OK);
@@ -157,7 +157,7 @@ public class ProjectController {
     @PostMapping("/completed/{projectId}/review")
     public ResponseEntity<?> peerReview(
             @PathVariable("projectId") Long projectId,
-            @RequestBody ReviewContentDto reviewContentDto) throws UserNotFound {
+            @Valid @RequestBody ReviewContentDto reviewContentDto) throws UserNotFound {
         projectService.peerReview(projectId, reviewContentDto);
         return new ResponseEntity<>(HttpStatus.OK);
     }

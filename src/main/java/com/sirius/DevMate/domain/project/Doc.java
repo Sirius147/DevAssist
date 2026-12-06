@@ -30,14 +30,13 @@ public class Doc extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private RequestMethod method;
 
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private String path;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String responseExample;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String parameter;
 
     @PrePersist

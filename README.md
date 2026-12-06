@@ -1,4 +1,22 @@
-#  DevMate
+# DevMate
+
+[아키텍처와 사용자 흐름](docs/ARCHITECTURE.md) · [개편 작업 기록](docs/WORK_LOG.md) · [데모 배포](docs/DEPLOYMENT.md)
+
+### 로컬 데모 데이터
+
+PostgreSQL과 Redis는 `docker compose up -d`로 실행합니다. 백엔드를 로컬 프로필로 한 번 시작해 Flyway 마이그레이션을 적용한 다음, 저장소 루트의 PowerShell에서 아래 명령으로 샘플 데이터를 넣습니다.
+
+```powershell
+Get-Content scripts/db/seed-demo.sql -Raw -Encoding utf8 |
+    docker compose exec -T postgres psql -U devmate -d devmate -v ON_ERROR_STOP=1
+```
+
+모집·진행·완료 프로젝트와 지원서, API 명세, 할 일, 리뷰가 생성됩니다. 같은 스크립트를 다시 실행해도 이미 생성된 샘플 행을 덮어쓰지 않습니다. 샘플 사용자는 합성 데이터이며 소셜 로그인 계정과 연결되어 있지 않습니다.
+
+
+백엔드 실행 후 Swagger UI는 "/swagger-ui/index.html", OpenAPI 명세는 "/v3/api-docs"에서 확인할 수 있습니다. 보호된 프로젝트 API를 호출할 때는 Swagger의 **Authorize**에 JWT를 입력합니다.
+
+백엔드 빌드에는 JDK 25와 Maven을 사용합니다. 테스트와 패키징은 mvn verify로 실행합니다.
 <BR/><BR/>
 
 <img width="512" height="512" alt="image" src="https://github.com/user-attachments/assets/3ae93a90-7015-403d-ac21-46397fd92902" />
@@ -111,7 +129,6 @@
 ![jpa](https://github.com/user-attachments/assets/dd9fdaec-6850-4401-9c67-af2da34ddf5d) 
 ![Spring](https://img.shields.io/badge/spring-%236DB33F.svg?style=for-the-badge&logo=spring&logoColor=white)
 ![Hibernate](https://img.shields.io/badge/Hibernate-59666C?style=for-the-badge&logo=Hibernate&logoColor=white)
-![gradle](https://github.com/user-attachments/assets/3e2aecfc-6ca4-4c16-b05a-857ea967c265)
 <img src="https://img.shields.io/badge/SpringBoot-10B146?style=for-the-badge&logo=SpringBoot&logoColor=white">
 </BR> </BR>
 
@@ -807,3 +824,31 @@ users </br>
 
 <BR/><BR/>
 
+
+### 프로젝트 자료 질의응답
+
+프로젝트 참여자는 `POST /my-project/participation/{projectId}/knowledge/answer`에 `{"query":"프로젝트의 시설 목록 API가 있나요?"}`를 보낼 수 있습니다. 응답의 `mode`는 근거 기반 답변(`GROUNDED`), 자료 발췌(`EXCERPTS`), 근거 부족 안내(`GUIDANCE`)를 구분합니다.
+
+실제 답변 생성을 켜려면 백엔드 실행 환경에 `DEVMATE_RAG_GENERATION_ENABLED=true`와 `OPENAI_API_KEY`를 설정합니다. `DEVMATE_RAG_MODEL`로 모델을 바꿀 수 있으며 기본값은 `gpt-4o-mini`입니다. 활성화하면 질의와 검색된 프로젝트 자료의 일부가 OpenAI에 전송됩니다.
+
+#### 선택적 벡터 검색과 평가
+
+DB에서 `scripts/db/enable-pgvector.sql`을 한 번 적용하고 백엔드 실행 환경에 `DEVMATE_RAG_VECTOR_ENABLED=true`를 설정하면 pgvector 검색과 RRF를 적용합니다. BM25 결과가 없는 질문도 의미 검색을 수행합니다. 기본 청크는 1,200자, 겹침은 120자이며 환경변수 DEVMATE_RAG_CHUNK_SIZE와 DEVMATE_RAG_CHUNK_OVERLAP으로 변경할 수 있습니다. 프로젝트별 문서 벡터를 PostgreSQL에 저장해 재사용합니다. 처음 검색하거나 문서 내용이 바뀌면 문서를 임베딩하고 질문은 검색마다 임베딩합니다.
+
+루트 `.env`에 Spring의 점 표기 속성이 있다면 Compose를 호출하기 전에 PowerShell에서 `$env:COMPOSE_DISABLE_ENV_FILE = '1'`로 Compose 자동 로딩을 끕니다. Spring Boot는 별도로 `SPRING_CONFIG_IMPORT`를 사용합니다.
+
+합성 평가 클래스 `ProjectRetrievalEvaluationTest`는 기본 빌드에서 원격 OpenAI 호출을 하지 않습니다. 평가하려면 검증용 PostgreSQL 데이터소스와 pgvector, 모델 설정을 지정하고 `DEVMATE_RUN_RAG_EVALUATION=true`에서 `mvn test -Dtest=ProjectRetrievalEvaluationTest -Dspring.jpa.hibernate.ddl-auto=none`을 실행합니다.
+
+### Vue 프론트엔드
+
+Vue SPA는 별도 저장소 DevMate-frontend에서 관리합니다. 개발 환경에서는 같은 상위 폴더의 `DevMate-frontend`에서 `npm ci`와 `npm run dev`를 실행합니다. 별도 호스트에 배포할 경우 백엔드의 `DEVMATE_FRONTEND_ALLOWED_ORIGINS`에 프론트엔드 Origin을 등록합니다. 여러 Origin에는 쉼표를 사용합니다.
+
+### PostgreSQL 스키마 적용
+
+신규 DB에서는 애플리케이션 시작 시 Flyway가 테이블과 시퀀스를 생성합니다. 기존 DevMate 스키마가 있고 Flyway 이력 테이블이 없는 DB는 백업과 스키마를 확인한 뒤, 첫 기동에서만 `DEVMATE_FLYWAY_BASELINE_EXISTING=true`로 실행합니다. 이 옵션은 기존 스키마를 버전 1로 등록하고 본문 변환과 알림 유형 열 확장을 적용합니다. 시작 후 Hibernate는 스키마를 검증합니다.
+
+pgvector는 선택 기능입니다. 벡터 검색을 사용하는 DB에는 `scripts/db/enable-pgvector.sql`을 별도로 적용합니다.
+
+프로젝트 참여자는 협업 화면의 **프로젝트 자료**에서 개요·목표, 요구사항, WBS, 회의록, 진행 기록, 지침을 관리할 수 있습니다. 긴 본문은 일부 구간이 겹치는 청크로 나뉘며, 답변에는 자료 제목과 청크 번호가 표시됩니다.
+
+[답변 품질과 청크 정책 비교](docs/RAG_EVALUATION.md)

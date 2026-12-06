@@ -8,12 +8,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.Map;
 
 @Getter
 @NoArgsConstructor @AllArgsConstructor
 public class UpdateTodoListRequestDto {
+    @Size(max = 30)
     private String title;
     private Position position;
     @Size(min = 5, max = 300)
@@ -23,35 +22,4 @@ public class UpdateTodoListRequestDto {
     private LocalDate endDate;
     private Boolean done;
 
-    public Map<String, Object> toMap() {
-        Map<String,Object> map = new HashMap<>();
-        if (title != null) {
-            map.put("title", title);
-        }
-        if (position != null) {
-            map.put("position", position);
-        }
-        if (content != null) {
-            map.put("content", content);
-        }
-        if (priority != null) {
-            map.put("priority", priority);
-        }
-        if (startDate != null) {
-            map.put("startDate", startDate);
-        }
-        if (endDate != null) {
-            map.put("endDate", endDate);
-        }
-        if (done != null) {
-            map.put("done", done);
-        }
-        return map;
-
-
-
-
-
-
-    }
 }

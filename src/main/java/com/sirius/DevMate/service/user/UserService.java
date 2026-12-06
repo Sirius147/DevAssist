@@ -11,7 +11,7 @@ import com.sirius.DevMate.domain.common.sys.OAuth2Provider;
 import com.sirius.DevMate.domain.common.user.StackType;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
-import com.sirius.DevMate.domain.user.Notification;
+import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import com.sirius.DevMate.domain.user.Stack;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.UserNotFound;
@@ -39,6 +39,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final StackRepository stackRepository;
+    private final NotificationInboxMapper notificationInboxMapper;
 
     // 로그인한 유저 불러오기
     public User getUser() throws UserNotFound {
@@ -259,41 +260,19 @@ public class UserService {
 //    }
 
     public boolean notifyUserNotifications() throws UserNotFound {
-        User loginUser = getUser();
-        List<Notification> notifications = loginUser.getNotifications();
-        for (Notification notification : notifications) {
-            // 안 읽은 알람
-            if (!notification.getChecked()) {
-                return true;
-            }
-        }
-        return  false;
+        return notificationInboxMapper.hasUnread(getUser().getUserId());
     }
 
     public PageList<NotificationDto> getNotification() throws UserNotFound {
-        List<Notification> notifications = getUser().getNotifications();
-        List<NotificationDto> notificationDtos = new ArrayList<>();
-
-        for (Notification notification : notifications) {
-            // 안 읽은 알림
-            if (!notification.getChecked()) {
-
-                notificationDtos.add(new NotificationDto(
-                        notification.getNotificationType(),
-                        notification.getContent(),
-                        notification.getCreatedAt()));
-                // 읽음 처리
-                notification.checked();
-            }
-
-//            } // 읽은 알림 -> 삭제 처리
-//            else {
-//                notificationService.expireNotification(notification);
-//            }
+        long userId = getUser().getUserId();
+        List<NotificationDto> notifications = new ArrayList<>();
+        for (var row : notificationInboxMapper.lockUnread(userId)) {
+            notifications.add(new NotificationDto(row.type(), row.content(), row.createdAt()));
+            notificationInboxMapper.markRead(userId, row.id());
         }
-
-        return new PageList<>(notificationDtos, (long) notificationDtos.size());
+        return new PageList<>(notifications, (long) notifications.size());
     }
+
 
     public void withdrawal() throws UserNotFound {
         userRepository.delete(getUser());
@@ -312,7 +291,8 @@ public class UserService {
                         membership.getProject().getProjectId(),
                         membership.getProject().getTitle(),
                         membership.getProject().getShortDescription(),
-                        membership.getProject().getProjectStatus()
+                        membership.getProject().getProjectStatus(),
+                        membership.getMembershipRole()
                 ));
             }
         }
