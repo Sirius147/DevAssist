@@ -27,7 +27,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           REVISION: ${{ github.sha }}
         run: |
-          image="ghcr.io/${REPOSITORY,,}:${REVISION}"
+          image="ghcr.io/${REPOSITORY,,}-backend:${REVISION}"
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
-          docker build -t "$image" .
+          docker build --label "org.opencontainers.image.source=https://github.com/$REPOSITORY" -t "$image" .
           docker push "$image"

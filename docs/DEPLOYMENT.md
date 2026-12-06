@@ -2,7 +2,7 @@
 
 ## 백엔드
 
-1. DevMate의 `modernization` 푸시가 **Publish backend image**를 실행합니다. 검증 후 `ghcr.io/sirius147/devmate:<commit-sha>` 태그의 컨테이너 이미지를 게시합니다.
+1. DevMate의 `modernization` 푸시가 **Publish backend image**를 실행합니다. 검증 후 `ghcr.io/sirius147/devmate-backend:<commit-sha>` 태그의 컨테이너 이미지를 게시합니다.
 2. HTTPS가 구성된 컨테이너 호스트에 이미지를 올리고 Spring Boot 포트 8080을 연결합니다. DB와 Redis에 연결할 수 있는 네트워크를 사용합니다.
 3. DATASOURCE_URL·DATASOURCE_USERNAME·DATASOURCE_PASSWORD, DEVMATE_REDIS_HOST·DEVMATE_REDIS_PORT, JWT_SECRET, GITHUB_CLIENT_ID·GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET를 호스트 환경에 지정합니다. 관리형 Redis가 요구하면 DEVMATE_REDIS_PASSWORD와 DEVMATE_REDIS_SSL을 설정합니다.
 4. DEVMATE_FRONTEND_URL과 DEVMATE_FRONTEND_ALLOWED_ORIGINS에 배포된 Vue 앱 주소와 Origin을 설정합니다. OAuth 앱 콜백에는 백엔드 HTTPS 주소 뒤에 `/login/oauth2/code/github`, `/login/oauth2/code/google`을 붙입니다.
@@ -24,3 +24,15 @@ Vercel에서 DevMate-frontend 저장소를 가져오고, 빌드 환경 변수 VI
 | API 명세 | Swagger UI에서 보호된 엔드포인트와 Bearer 인증 표시 |
 
 배포 검증에는 합성 프로젝트를 사용하고, 캡처에는 자격 증명과 개인 계정 정보가 노출되지 않도록 합니다.
+
+## 서버 없는 초기 데모 · Render Blueprint + Vercel
+
+Render의 Blueprint에서 `modernization` 브랜치의 `render.yaml`을 선택합니다. Docker API, PostgreSQL 17, Redis 호환 Key Value를 같은 리전에 생성합니다. Web 서비스는 GitHub CI 검증이 통과한 변경을 배포하며, 배포 상태는 Actuator로 확인합니다. GitHub Actions의 GHCR 이미지는 별도 배포 대체 경로로 유지합니다.
+
+무료 구성은 기능 확인용입니다. 무료 PostgreSQL이 30일 후 만료되고 웹 서버는 유휴 시 중단될 수 있습니다. Render에 저장한 OAuth 자격 증명은 백엔드 전용으로 관리합니다. RAG 데모가 필요하면 배포 후 비밀 환경 변수와 pgvector를 활성화합니다. [Render 무료 플랜](https://render.com/docs/free) · [Render Blueprint](https://render.com/docs/blueprint-spec)
+
+Vercel에는 DevMate-frontend를 연결하고 VITE_API_BASE_URL을 Render의 HTTPS 주소로 지정합니다. 두 URL이 정해진 뒤 Render의 SPA Origin·리다이렉트 환경 변수와 OAuth 앱의 HTTPS 콜백을 등록합니다.
+
+## main 병합 기준
+
+`modernization`에서 백엔드 CI, 이미지 빌드, PostgreSQL 마이그레이션, 배포 헬스 체크를 확인하고 최신 프론트엔드와 주요 사용자 흐름을 검증합니다. 변경 검토와 남은 범위의 완료 후 `main`을 대상으로 PR을 병합합니다. 병합 직후 Render의 연결 브랜치를 `main`으로 전환하고 새 배포와 OAuth 경로를 다시 확인합니다.

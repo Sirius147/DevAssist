@@ -6,7 +6,7 @@ spring:
   flyway:
     baseline-on-migrate: ${DEVMATE_FLYWAY_BASELINE_EXISTING:false}
   datasource:
-    url: ${DATASOURCE_URL}
+    url: ${DATASOURCE_URL:jdbc:postgresql://${DEVMATE_DB_HOST}:${DEVMATE_DB_PORT:5432}/${DEVMATE_DB_NAME}}
     username: ${DATASOURCE_USERNAME}
     password: ${DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
