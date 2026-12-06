@@ -9,11 +9,17 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-public record UpdateProfileDto(@Size(min = 5, max = 20) String nickname,
+public record UpdateProfileDto(@Size(min = 2, max = 20) String nickname,
                                @Size(max = 100) String intro,
                                Regions regions,
                                SkillLevel skillLevel,
                                CollaborateStyle collaborateStyle,
                                Position position,
                                List<StackSetUpDto> stackSetUpDtos) {
+
+    public UpdateProfileDto {
+        if (nickname != null) {
+            nickname = nickname.strip();
+        }
+    }
 }

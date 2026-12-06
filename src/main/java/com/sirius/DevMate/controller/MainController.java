@@ -18,6 +18,7 @@ import com.sirius.DevMate.service.join.ApplicationService;
 import com.sirius.DevMate.service.project.ProjectService;
 import com.sirius.DevMate.service.user.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -91,9 +92,14 @@ public class MainController {
     }
 
     @PatchMapping("/my-page")
-    public ResponseEntity<Void> updateProfile(@RequestBody UpdateProfileDto updateProfileDto) throws UserNotFound {
-        userService.setProfile(updateProfileDto);
-        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    public ResponseEntity<?> updateProfile(@Valid @RequestBody UpdateProfileDto updateProfileDto) throws UserNotFound {
+        try {
+            userService.setProfile(updateProfileDto);
+            return ResponseEntity.noContent().build();
+        } catch (DuplicateKeyException error) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요."));
+        }
     }
 
     @DeleteMapping("/my-page")

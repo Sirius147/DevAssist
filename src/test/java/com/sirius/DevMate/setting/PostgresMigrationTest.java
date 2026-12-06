@@ -111,7 +111,7 @@ class PostgresMigrationTest {
         try {
             var demo = Flyway.configure().dataSource(url, username, password).schemas(schema)
                     .locations("classpath:db/migration", "classpath:db/demo").load();
-            assertThat(demo.migrate().migrationsExecuted).isEqualTo(8);
+            assertThat(demo.migrate().migrationsExecuted).isEqualTo(9);
             assertThat(demo.migrate().migrationsExecuted).isZero();
             JdbcTemplate jdbc = jdbc(schema);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM project WHERE project_id < 0", Long.class))
@@ -121,7 +121,9 @@ class PostgresMigrationTest {
             assertThat(jdbc.queryForObject("SELECT content FROM knowledge_document WHERE document_id = -814", String.class))
                     .contains("HTTP 409");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM doc WHERE project_id = -213", Long.class))
-                    .isEqualTo(3);
+                    .isEqualTo(7);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM doc WHERE project_id = -202", Long.class))
+                    .isEqualTo(6);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM to_do_list WHERE project_id = -213 AND NOT done", Long.class))
                     .isEqualTo(2);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM review WHERE project_id = -214", Long.class))

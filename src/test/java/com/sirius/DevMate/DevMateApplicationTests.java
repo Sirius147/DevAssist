@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -484,6 +485,42 @@ class DevMateApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].userId").value(pending.getUserId()))
                 .andExpect(jsonPath("$.content[0].email").doesNotHaveJsonPath());
+    }
+
+    @Test
+    @Transactional
+    void myPageAllowsPartialEditsOnlyForTheAuthenticatedAccount() throws Exception {
+        User profileUser = directoryUser("profile-edit-owner", "profile-owner@example.test", "프로필원본");
+        User other = directoryUser("profile-edit-other", "profile-other@example.test", "사용중닉네임");
+        stacks.insert(profileUser.getUserId(), StackType.LANGUAGE, "Java");
+        String bearer = "Bearer " + tokens.issueAccessToken(profileUser.getUserId(), "USER");
+
+        http.perform(get("/main/my-page")).andExpect(status().isUnauthorized());
+        http.perform(patch("/main/my-page").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"nickname\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        http.perform(patch("/main/my-page").header("Authorization", bearer).contentType("application/json")
+                        .content("""
+                                {"nickname":" 테스트프로필 ","intro":"수정 테스트","position":"BACKEND",
+                                 "regions":"SEOUL","email":"should-not-change@example.test","userId":0}
+                                """))
+                .andExpect(status().isNoContent());
+        http.perform(patch("/main/my-page").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"intro\":\"\"}"))
+                .andExpect(status().isNoContent());
+        http.perform(get("/main/my-page").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("테스트프로필"))
+                .andExpect(jsonPath("$.intro").value(""))
+                .andExpect(jsonPath("$.email").value("profile-owner@example.test"))
+                .andExpect(jsonPath("$.position").value("BACKEND"))
+                .andExpect(jsonPath("$.region").value("SEOUL"))
+                .andExpect(jsonPath("$.stackResponseDtos[0].stackName").value("Java"));
+        assertThat(users.findById(other.getUserId()).orElseThrow().getNickname()).isEqualTo("사용중닉네임");
+        http.perform(patch("/main/my-page").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"nickname\":\"사용중닉네임\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요."));
     }
 
     private User directoryUser(String providerId, String email, String nickname) {
