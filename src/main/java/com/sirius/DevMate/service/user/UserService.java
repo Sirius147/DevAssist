@@ -84,17 +84,11 @@ public class UserService {
     }
     // 기본 정보 셋팅
     public void setBasic(BasicSetUpDto basicSetUpDto) throws UserNotFound {
-        User user = getUser();
-        user.setNickname(basicSetUpDto.getNickname());
-        user.setRegion(basicSetUpDto.getRegions());
-        user.setSkillLevel(basicSetUpDto.getSkillLevel());
+        userRepository.updateBasic(getUserId(), basicSetUpDto);
     }
     // 추가 정보 셋팅
     public void setDetail(DetailSetUpDto detailSetUpDto) throws UserNotFound {
-        User user = getUser();
-        user.setPreferredAtmosphere(detailSetUpDto.getPreferredAtmosphere());
-        user.setPreferredCollaborateStyle(detailSetUpDto.getCollaborateStyle());
-        user.setPosition(detailSetUpDto.getPosition());
+        userRepository.updateDetail(getUserId(), detailSetUpDto);
     }
 
     public void setStack(List<StackSetUpDto> stackSetUpDtoList) throws UserNotFound {
@@ -125,20 +119,13 @@ public class UserService {
     }
 
     public void setProfile(UpdateProfileDto updateProfileDto) throws UserNotFound {
-        User user = getUser();
-        user.setNickname(updateProfileDto.nickname());
-        user.setIntro(updateProfileDto.intro());
-        user.setRegion(updateProfileDto.regions());
-        user.setSkillLevel(updateProfileDto.skillLevel());
-        user.setPreferredCollaborateStyle(updateProfileDto.collaborateStyle());
-        user.setPosition(updateProfileDto.position());
+        long userId = getUserId();
+        userRepository.updateProfile(userId, updateProfileDto);
 
         var stacks = updateProfileDto.stackSetUpDtos();
         if (stacks == null || stacks.isEmpty()) {
             return;
         }
-        long userId = user.getUserId();
-        stackRepository.lockOwner(userId);
         for (StackSetUpDto stack : stacks) {
             if (stackRepository.updateFirst(userId, stack.getStackType(), stack.getStackName()) == 0) {
                 stackRepository.insert(userId, stack.getStackType(), stack.getStackName());
@@ -178,7 +165,16 @@ public class UserService {
 
 
     public void withdrawal() throws UserNotFound {
-        userRepository.delete(getUser());
+        long userId = getUserId();
+        if (userRepository.lockById(userId) == null) {
+            return;
+        }
+        userRepository.deleteStacks(userId);
+        userRepository.deleteNotifications(userId);
+        userRepository.deleteMemberships(userId);
+        userRepository.deleteApplications(userId);
+        userRepository.deleteReviews(userId);
+        userRepository.delete(userId);
     }
 
     public PageList<ParticipatingProjectResponseDto> showParticipatingProjects() throws UserNotFound {

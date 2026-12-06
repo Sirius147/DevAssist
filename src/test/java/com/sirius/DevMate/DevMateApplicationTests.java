@@ -1,5 +1,9 @@
 package com.sirius.DevMate;
 
+import com.sirius.DevMate.config.security.oauth2.service.SocialUpsertService;
+import com.sirius.DevMate.controller.dto.request.UpdateProfileDto;
+import com.sirius.DevMate.repository.user.UserRepository;
+import com.sirius.DevMate.service.user.UserService;
 import com.sirius.DevMate.controller.dto.request.NewDocRequestDto;
 import com.sirius.DevMate.controller.dto.request.NewProjectDto;
 import com.sirius.DevMate.controller.dto.request.PageRequestDto;
@@ -13,8 +17,6 @@ import com.sirius.DevMate.controller.dto.request.ProjectSearchRequestDto;
 import com.sirius.DevMate.controller.dto.request.ReviewContentDto;
 import com.sirius.DevMate.domain.common.project.ApplicationStatus;
 import com.sirius.DevMate.domain.common.project.Position;
-import com.sirius.DevMate.domain.join.Application;
-import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.common.project.MembershipRole;
 import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.service.join.ApplicationService;
@@ -25,6 +27,7 @@ import com.sirius.DevMate.repository.join.ApplicationHistoryMapper;
 import com.sirius.DevMate.repository.project.ProjectReviewMapper;
 import com.sirius.DevMate.repository.project.ProjectSearchMapper;
 import java.time.LocalDate;
+import java.util.List;
 import com.sirius.DevMate.controller.dto.request.UpdateDocRequestDto;
 import com.sirius.DevMate.domain.common.project.CollaborateStyle;
 import com.sirius.DevMate.domain.common.project.ProjectStatus;
@@ -39,7 +42,6 @@ import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import com.sirius.DevMate.domain.common.user.StackType;
 import com.sirius.DevMate.repository.user.StackRepository;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
@@ -67,21 +69,61 @@ class DevMateApplicationTests {
     }
 
     @Autowired
-    private EntityManager entityManager;
-
-    @Autowired
     private NotificationInboxMapper inbox;
 
     @Autowired
     private StackRepository stacks;
+
+    @Autowired
+    private SocialUpsertService socialAccounts;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private UserService userService;
+
+    @Test
+    @Transactional
+    void socialAccountProfileAndWithdrawalUsePersistedColumnValues() {
+        socialAccounts.upsert(OAuth2Provider.GITHUB, "mapper-account", "mapper@example.test", "Mapper", null);
+        User account = users.findByProviderAndProviderId(OAuth2Provider.GITHUB, "mapper-account").orElseThrow();
+        socialAccounts.upsert(OAuth2Provider.GITHUB, "mapper-account", null, "Updated", null);
+        assertThat(users.findById(account.getUserId()).orElseThrow().getEmail()).isEqualTo("mapper@example.test");
+
+        try {
+            authenticate(account);
+            userService.setProfile(new UpdateProfileDto("mapper-nick", "profile", Regions.SEOUL, SkillLevel.BEGINNER,
+                    CollaborateStyle.HYBRID, Position.BACKEND, List.of()));
+            assertThat(userService.getMyPage().name()).isEqualTo("Updated");
+            assertThat(userService.getMyPage().nickname()).isEqualTo("mapper-nick");
+            assertThat(userService.getMyPage().position()).isEqualTo(Position.BACKEND);
+            stacks.insert(account.getUserId(), StackType.LANGUAGE, "Java");
+            inbox.insert(account.getUserId(), NotificationType.PROJECT_START, "Test");
+
+            long projectId = persistProject().getProjectId();
+            memberProjects.create(projectId, account.getUserId(), MembershipRole.MEMBER, MembershipStatus.PARTICIPATION);
+            applications.submit(projectId, account.getUserId(), Position.BACKEND, "Test application");
+            reviews.create(projectId, account.getUserId(), new ReviewContentDto(5, "Test review"));
+
+            userService.withdrawal();
+            assertThat(users.findById(account.getUserId())).isEmpty();
+            assertThat(stacks.findByUser(account.getUserId())).isEmpty();
+            assertThat(inbox.hasUnread(account.getUserId())).isFalse();
+            assertThat(memberProjects.exists(projectId, account.getUserId())).isFalse();
+            assertThat(applications.listByUser(account.getUserId())).isEmpty();
+            assertThat(reviews.list(projectId)).isEmpty();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
 
     @Test
     @Transactional
     void stackWritesKeepLegacyDuplicatesAndSkipRepeatedNames() {
         User owner = User.builder().provider(OAuth2Provider.GITHUB)
                 .providerId("stack-fixture").role("USER").build();
-        entityManager.persist(owner);
-        entityManager.flush();
+        persistUser(owner);
 
         long userId = owner.getUserId();
         stacks.lockOwner(userId);
@@ -99,8 +141,7 @@ class DevMateApplicationTests {
     void mybatisReadsAndMarksOnlyTheOwnersUnreadNotification() {
         User owner = User.builder().provider(OAuth2Provider.GITHUB)
                 .providerId("inbox-fixture").role("USER").build();
-        entityManager.persist(owner);
-        entityManager.flush();
+        persistUser(owner);
 
         long ownerId = owner.getUserId();
         inbox.insert(ownerId, NotificationType.PROJECT_START, "Project started");
@@ -170,16 +211,20 @@ class DevMateApplicationTests {
     }
 
     private Project persistProject() {
-        Project project = Project.builder().title("API fixture").shortDescription("API fixture")
-                .recruitSize(2).currentSize(1).collaborateStyle(CollaborateStyle.HYBRID)
-                .preferredRegion(Regions.SEOUL).projectLevel(SkillLevel.BEGINNER)
-                .projectStatus(ProjectStatus.IN_PROGRESS).backendMembers(1).currentBackend(1)
-                .frontendMembers(1).currentFrontend(0).designMembers(0).currentDesign(0)
-                .pmMembers(0).currentPm(0).build();
-        entityManager.persist(project);
-        entityManager.flush();
+        return persistProject(ProjectStatus.IN_PROGRESS);
+    }
 
-        return project;
+    private Project persistProject(ProjectStatus status) {
+        long id = projectSearch.nextProjectId();
+        projectSearch.create(id, new NewProjectDto("API fixture", "API fixture", null, null,
+                CollaborateStyle.HYBRID, Regions.SEOUL, SkillLevel.BEGINNER, 1, 1, 1, 0, 0, 0, 0, 0), 2, 1);
+        jdbc.update("UPDATE project SET project_status = ? WHERE project_id = ?", status.name(), id);
+        return projectService.getProjectById(id);
+    }
+
+    private void persistUser(User user) {
+        assertThat(users.insertSocialUser(user)).isEqualTo(1);
+        user.setUserId(users.findByProviderAndProviderId(user.getProvider(), user.getProviderId()).orElseThrow().getUserId());
     }
 
     @Autowired
@@ -198,10 +243,8 @@ class DevMateApplicationTests {
         persistProject();
         User user = User.builder().provider(OAuth2Provider.GITHUB).providerId("candidate")
                 .role("USER").build();
-        entityManager.persist(user);
-        entityManager.persist(Application.builder().user(user).project(project).applyPosition(Position.BACKEND)
-                .applicationStatus(ApplicationStatus.STANDBY).content("함께 개발하고 싶습니다.").build());
-        entityManager.flush();
+        persistUser(user);
+        applications.submit(project.getProjectId(), user.getUserId(), Position.BACKEND, "함께 개발하고 싶습니다.");
 
         var filters = new ProjectSearchRequestDto(0, Regions.SEOUL, CollaborateStyle.HYBRID,
                 SkillLevel.BEGINNER, ProjectStatus.IN_PROGRESS);
@@ -225,19 +268,14 @@ class DevMateApplicationTests {
     @Test
     @Transactional
     void applicantCanSubmitAndCancelAndLeaderApprovalStartsFilledProject() {
-        Project project = persistProject();
-        project.changeProjectStatus(ProjectStatus.RECRUITING);
+        Project project = persistProject(ProjectStatus.RECRUITING);
         User leader = User.builder().provider(OAuth2Provider.GITHUB).providerId("application-leader")
                 .role("USER").build();
         User applicant = User.builder().provider(OAuth2Provider.GITHUB).providerId("application-candidate")
                 .role("USER").build();
-        entityManager.persist(leader);
-        entityManager.persist(applicant);
-        Membership leadership = Membership.builder().user(leader).project(project)
-                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build();
-        entityManager.persist(leadership);
-        project.getMemberships().add(leadership);
-        entityManager.flush();
+        persistUser(leader);
+        persistUser(applicant);
+        memberProjects.create(project.getProjectId(), leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
 
         long projectId = project.getProjectId();
         try {
@@ -279,21 +317,15 @@ class DevMateApplicationTests {
     @Test
     @Transactional
     void manualStartAndCompletionKeepDroppedMembersOutOfTheProject() {
-        Project project = persistProject();
-        project.changeProjectStatus(ProjectStatus.RECRUITING);
+        Project project = persistProject(ProjectStatus.RECRUITING);
         User leader = User.builder().provider(OAuth2Provider.GITHUB)
                 .providerId("manual-start-leader").role("USER").build();
         User dropped = User.builder().provider(OAuth2Provider.GITHUB)
                 .providerId("manual-start-dropped").role("USER").build();
-        entityManager.persist(leader);
-        entityManager.persist(dropped);
-        Membership leadership = Membership.builder().user(leader).project(project)
-                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build();
-        entityManager.persist(leadership);
-        project.getMemberships().add(leadership);
-        entityManager.persist(Membership.builder().user(dropped).project(project)
-                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.DROP).build());
-        entityManager.flush();
+        persistUser(leader);
+        persistUser(dropped);
+        memberProjects.create(project.getProjectId(), leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
+        memberProjects.create(project.getProjectId(), dropped.getUserId(), MembershipRole.MEMBER, MembershipStatus.DROP);
 
         long projectId = project.getProjectId();
         try {
@@ -327,14 +359,12 @@ class DevMateApplicationTests {
     void registrationCreatesProjectAndLeaderMembershipAndAppearsInBasicList() {
         User leader = User.builder().provider(OAuth2Provider.GITHUB).providerId("registration-leader")
                 .role("USER").build();
-        entityManager.persist(leader);
-        entityManager.flush();
+        persistUser(leader);
 
         try {
             authenticate(leader);
             projectService.newProject(new NewProjectDto("새 프로젝트", "프로젝트 등록 검증", null, null,
                     CollaborateStyle.HYBRID, Regions.SEOUL, SkillLevel.BEGINNER, 1, 1, 1, 0, 0, 0, 0, 0));
-            entityManager.flush();
 
             var page = projectService.showAllProjects(new PageRequestDto(null, "title"));
             assertThat(page.totalCount()).isEqualTo(1);
@@ -412,18 +442,13 @@ class DevMateApplicationTests {
 
     @Test
     @Transactional
-    @org.springframework.test.context.jdbc.Sql("/db/migration/V5__create_knowledge_documents.sql")
     void projectParticipantsCanManageAndSearchKnowledgeDocuments() {
         Project project = persistProject();
         User owner = User.builder().provider(OAuth2Provider.GITHUB).providerId("knowledge-owner").role("USER").build();
         User outsider = User.builder().provider(OAuth2Provider.GITHUB).providerId("knowledge-outsider").role("USER").build();
-        entityManager.persist(owner);
-        entityManager.persist(outsider);
-        Membership membership = Membership.builder().user(owner).project(project)
-                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build();
-        entityManager.persist(membership);
-        project.getMemberships().add(membership);
-        entityManager.flush();
+        persistUser(owner);
+        persistUser(outsider);
+        memberProjects.create(project.getProjectId(), owner.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
 
         long projectId = project.getProjectId();
         var document = new com.sirius.DevMate.controller.dto.request.KnowledgeDocumentRequest(
@@ -457,16 +482,12 @@ class DevMateApplicationTests {
     @Transactional
     void membershipProjectListsScopeRowsByCurrentUserAndProjectState() {
         Project active = persistProject();
-        Project completed = persistProject();
-        completed.completeProject();
+        Project completed = persistProject(ProjectStatus.COMPLETED);
         User member = User.builder().provider(OAuth2Provider.GITHUB).providerId("member-project-list")
                 .role("USER").build();
-        entityManager.persist(member);
-        entityManager.persist(Membership.builder().user(member).project(active)
-                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build());
-        entityManager.persist(Membership.builder().user(member).project(completed)
-                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.PARTICIPATION).build());
-        entityManager.flush();
+        persistUser(member);
+        memberProjects.create(active.getProjectId(), member.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
+        memberProjects.create(completed.getProjectId(), member.getUserId(), MembershipRole.MEMBER, MembershipStatus.PARTICIPATION);
 
         assertThat(memberProjects.participating(member.getUserId())).singleElement().satisfies(project -> {
             assertThat(project.projectId()).isEqualTo(active.getProjectId());

@@ -1,11 +1,10 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:devmate;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
+    url: ${DEVMATE_TEST_APP_DB_URL:jdbc:postgresql://localhost:5432/devmate?currentSchema=devmate_test,public}
+    username: ${DEVMATE_TEST_POSTGRES_USERNAME:devmate}
+    password: ${DEVMATE_TEST_POSTGRES_PASSWORD:devmate-local}
   flyway:
-    enabled: false
+    default-schema: ${DEVMATE_TEST_APP_DB_SCHEMA:devmate_test}
   redis:
     host: localhost
     port: 6379

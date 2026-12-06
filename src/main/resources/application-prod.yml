@@ -17,20 +17,9 @@ spring:
     port: ${DEVMATE_REDIS_PORT:6379}
     password: ${DEVMATE_REDIS_PASSWORD:}
     ssl: ${DEVMATE_REDIS_SSL:false}
-  # Jpa (hibernate)
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        format_sql: true
-        #        show_sql: true # 콘솔에 프린트
-        jdbc.time_zone: UTC
-  # schema sql 자동 실행 제어
   sql:
     init:
-      mode: never               # schema.sql/data.sql 자동실행 제어 (always/embedded/never)
+      mode: never
   # OAuth2 Key & Secret
   security:
     oauth2:
@@ -60,8 +49,6 @@ logging:
     console: UTF-8
     file: UTF-8
   level:
-    org.hibernate.SQL: debug
-    org.hibernate.orm.jdbc.bind: trace
     org.springframework.security: TRACE
     org.springframework.security.oauth2: TRACE
   # 비밀키는 엄격히 관리하자...

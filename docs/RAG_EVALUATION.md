@@ -19,4 +19,4 @@
 
 ## 재실행
 
-`ProjectAnswerPolicyEvaluationTest`는 `DEVMATE_RUN_ANSWER_EVALUATION=true`일 때만 실행한다. OpenAI 설정을 가져오고, 벡터 기능을 활성화한 상태에서 pgvector가 설치된 검증용 PostgreSQL에 연결한다. `mvn test -Dtest=ProjectAnswerPolicyEvaluationTest -Dspring.jpa.hibernate.ddl-auto=none`을 실행하면 질문별 판정과 정책별 집계가 출력된다. [실행 로그](RAG_EVALUATION_2026-12-07.log)
+`ProjectAnswerPolicyEvaluationTest`는 `DEVMATE_RUN_ANSWER_EVALUATION=true`일 때만 실행한다. OpenAI 설정을 가져오고, 벡터 기능을 활성화한 상태에서 pgvector가 설치된 검증용 PostgreSQL에 연결한다. `mvn test -Dtest=ProjectAnswerPolicyEvaluationTest`을 실행하면 질문별 판정과 정책별 집계가 출력된다. [실행 로그](RAG_EVALUATION_2026-12-07.log)

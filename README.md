@@ -16,7 +16,7 @@ Get-Content scripts/db/seed-demo.sql -Raw -Encoding utf8 |
 
 백엔드 실행 후 Swagger UI는 "/swagger-ui/index.html", OpenAPI 명세는 "/v3/api-docs"에서 확인할 수 있습니다. 보호된 프로젝트 API를 호출할 때는 Swagger의 **Authorize**에 JWT를 입력합니다.
 
-백엔드 빌드에는 JDK 25와 Maven을 사용합니다. 테스트와 패키징은 mvn verify로 실행합니다.
+백엔드 빌드에는 JDK 25와 Maven을 사용합니다. 로컬 PostgreSQL을 실행한 상태에서 mvn verify로 테스트와 패키징을 수행합니다. 통합 테스트는 Flyway로 관리하는 devmate_test 스키마를 사용합니다. GitHub Actions에서는 PostgreSQL 서비스를 시작한 뒤 같은 명령을 실행합니다.
 <BR/><BR/>
 
 <img width="512" height="512" alt="image" src="https://github.com/user-attachments/assets/3ae93a90-7015-403d-ac21-46397fd92902" />
@@ -128,7 +128,7 @@ Get-Content scripts/db/seed-demo.sql -Raw -Encoding utf8 |
 ![java](https://github.com/user-attachments/assets/a9cd03e7-07d6-477e-b3dd-32e7a6ae1e08)
 ![jpa](https://github.com/user-attachments/assets/dd9fdaec-6850-4401-9c67-af2da34ddf5d) 
 ![Spring](https://img.shields.io/badge/spring-%236DB33F.svg?style=for-the-badge&logo=spring&logoColor=white)
-![Hibernate](https://img.shields.io/badge/Hibernate-59666C?style=for-the-badge&logo=Hibernate&logoColor=white)
+![MyBatis](https://img.shields.io/badge/MyBatis-SQL%20Mapper-222222?style=for-the-badge)
 <img src="https://img.shields.io/badge/SpringBoot-10B146?style=for-the-badge&logo=SpringBoot&logoColor=white">
 </BR> </BR>
 
@@ -837,7 +837,7 @@ DB에서 `scripts/db/enable-pgvector.sql`을 한 번 적용하고 백엔드 실�
 
 루트 `.env`에 Spring의 점 표기 속성이 있다면 Compose를 호출하기 전에 PowerShell에서 `$env:COMPOSE_DISABLE_ENV_FILE = '1'`로 Compose 자동 로딩을 끕니다. Spring Boot는 별도로 `SPRING_CONFIG_IMPORT`를 사용합니다.
 
-합성 평가 클래스 `ProjectRetrievalEvaluationTest`는 기본 빌드에서 원격 OpenAI 호출을 하지 않습니다. 평가하려면 검증용 PostgreSQL 데이터소스와 pgvector, 모델 설정을 지정하고 `DEVMATE_RUN_RAG_EVALUATION=true`에서 `mvn test -Dtest=ProjectRetrievalEvaluationTest -Dspring.jpa.hibernate.ddl-auto=none`을 실행합니다.
+합성 평가 클래스 `ProjectRetrievalEvaluationTest`는 기본 빌드에서 원격 OpenAI 호출을 하지 않습니다. 평가하려면 검증용 PostgreSQL 데이터소스와 pgvector, 모델 설정을 지정하고 `DEVMATE_RUN_RAG_EVALUATION=true`에서 `mvn test -Dtest=ProjectRetrievalEvaluationTest`을 실행합니다.
 
 ### Vue 프론트엔드
 
@@ -845,7 +845,7 @@ Vue SPA는 별도 저장소 DevMate-frontend에서 관리합니다. 개발 환�
 
 ### PostgreSQL 스키마 적용
 
-신규 DB에서는 애플리케이션 시작 시 Flyway가 테이블과 시퀀스를 생성합니다. 기존 DevMate 스키마가 있고 Flyway 이력 테이블이 없는 DB는 백업과 스키마를 확인한 뒤, 첫 기동에서만 `DEVMATE_FLYWAY_BASELINE_EXISTING=true`로 실행합니다. 이 옵션은 기존 스키마를 버전 1로 등록하고 본문 변환과 알림 유형 열 확장을 적용합니다. 시작 후 Hibernate는 스키마를 검증합니다.
+신규 DB에서는 애플리케이션 시작 시 Flyway가 테이블과 시퀀스를 생성합니다. 기존 DevMate 스키마가 있고 Flyway 이력 테이블이 없는 DB는 백업과 스키마를 확인한 뒤, 첫 기동에서만 `DEVMATE_FLYWAY_BASELINE_EXISTING=true`로 실행합니다. 이 옵션은 기존 스키마를 버전 1로 등록하고 본문 변환과 알림 유형 열 확장을 적용합니다.
 
 pgvector는 선택 기능입니다. 벡터 검색을 사용하는 DB에는 `scripts/db/enable-pgvector.sql`을 별도로 적용합니다.
 

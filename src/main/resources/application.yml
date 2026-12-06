@@ -14,16 +14,6 @@ spring:
   redis:
     host: localhost
     port: 6379
-# Jpa (hibernate)
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        format_sql: true
-#        show_sql: true # 콘솔에 프린트
-        jdbc.time_zone: UTC
 # schema sql 자동 실행 제어
   sql:
     init:
