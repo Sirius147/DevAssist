@@ -66,6 +66,7 @@ class PostgresMigrationTest {
 
     @Test
     void vectorRetrievalReusesStoredEmbeddingAndRefreshesOnlyChangedSources() {
+        admin().execute("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public");
         String schema = isolatedSchema();
         try {
             flyway(schema, false).migrate();
