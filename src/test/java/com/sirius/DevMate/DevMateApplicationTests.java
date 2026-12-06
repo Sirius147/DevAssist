@@ -398,7 +398,7 @@ class DevMateApplicationTests {
     void swaggerDocumentsProtectedProjectEndpoints() throws Exception {
         http.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.title").value("DevMate API"))
+                .andExpect(jsonPath("$.info.title").value("DevAssist API"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
                 .andExpect(jsonPath("$.paths['/my-project/participation/{projectId}/docs'].post.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.paths['/my-project/recruiting/{projectId}/applications'].get").exists());
