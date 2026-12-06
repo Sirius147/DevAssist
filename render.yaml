@@ -10,6 +10,8 @@ services:
     envVars:
       - key: SERVER_FORWARD_HEADERS_STRATEGY
         value: framework
+      - key: DEVMATE_FLYWAY_LOCATIONS
+        value: classpath:db/migration,classpath:db/demo
       - key: JAVA_TOOL_OPTIONS
         value: "-XX:MaxRAMPercentage=65"
       - key: DEVMATE_DB_HOST

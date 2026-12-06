@@ -104,6 +104,21 @@ class PostgresMigrationTest {
         }
     }
 
+    @Test
+    void renderDemoMigrationsSeedOnlyOnce() {
+        String schema = isolatedSchema();
+        try {
+            var demo = Flyway.configure().dataSource(url, username, password).schemas(schema)
+                    .locations("classpath:db/migration", "classpath:db/demo").load();
+            assertThat(demo.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(demo.migrate().migrationsExecuted).isZero();
+            assertThat(jdbc(schema).queryForObject("SELECT count(*) FROM project WHERE project_id < 0", Long.class))
+                    .isEqualTo(3);
+        } finally {
+            drop(schema);
+        }
+    }
+
     private Flyway flyway(String schema, boolean baselineExisting) {
         return Flyway.configure().dataSource(url, username, password).schemas(schema)
                 .baselineOnMigrate(baselineExisting).load();

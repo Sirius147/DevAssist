@@ -4,6 +4,7 @@ spring:
       on-profile: prod # 실행시 항상 확인 !!
   # PostgreSQL
   flyway:
+    locations: ${DEVMATE_FLYWAY_LOCATIONS:classpath:db/migration}
     baseline-on-migrate: ${DEVMATE_FLYWAY_BASELINE_EXISTING:false}
   datasource:
     url: ${DATASOURCE_URL:jdbc:postgresql://${DEVMATE_DB_HOST}:${DEVMATE_DB_PORT:5432}/${DEVMATE_DB_NAME}}

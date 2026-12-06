@@ -80,3 +80,4 @@
 | Render 공개 백엔드 | 사용자가 등록한 Render Blueprint의 공개 Actuator와 Swagger JSON 응답을 확인했다. OAuth 인증 시작에서 이전 도메인으로 전송되던 고정 콜백을 제거했다. | 공개 health UP, OpenAPI DevMate API 확인. 새 Render 리비전의 콜백과 Vercel CORS 검증 대기. Vercel 팀 접근은 정상이나 비공개 GitHub 저장소 접근은 미승인. |
 | Render 배포 게이트 | Render는 저장소의 Dockerfile을 직접 빌드하므로 GHCR 게시를 수동 워크플로로 분리했다. 필수 GitHub 검증 뒤 Render 자동 배포가 GHCR 게시 실패에 영향을 받지 않도록 구성했다. | 최신 분기 CI와 Render 재배포 확인 대기 |
 | Vercel 운영 배포 | 비공개 DevMate-frontend의 main을 Vercel 프로젝트로 연결하고 Render API 주소를 빌드 환경에 설정했다. 실제 프론트엔드 Origin을 Render Blueprint의 CORS·로그인 복귀에 반영했다. | Vercel READY 및 공개 HTTP 200, Render health UP, GitHub·Google 요청의 Render HTTPS 콜백 확인. 새 Render 환경 변수 적용과 제공자 로그인은 추가 확인 필요. |
+| Render 데모 시드 | 데모 Blueprint에서만 합성 데이터를 Flyway 반복 마이그레이션으로 활성화했다. | 실제 PostgreSQL에서 시드 최초 적용 및 재실행 시 0건 변경, 프로젝트 3건 확인. Render 공개 서비스 적용은 Blueprint 동기화 이후 확인한다. |
