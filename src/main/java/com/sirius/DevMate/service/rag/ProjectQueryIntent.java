@@ -17,6 +17,8 @@ enum ProjectQueryIntent {
     private static final String KOREAN_REQUEST =
             "(?:보여\\s*주(?:세요|실래요|실 수 있나요)|보여\\s*줘|알려\\s*주(?:세요|실래요)|알려\\s*줘"
                     + "|정리해\\s*주(?:세요|실래요)|정리해\\s*줘|나열해\\s*주(?:세요|실래요)|나열해\\s*줘"
+                    + "|(?:조회|확인)해\\s*(?:주(?:세요|실래요|실 수 있나요)|줘)"
+                    + "|조회\\s*부탁(?:드려요|드립니다)"
                     + "|있나요|뭐가 있나요|뭐야|무엇인가요)";
     private static final Pattern KOREAN_INVENTORY = Pattern.compile(
             KOREAN_SCOPE + "(?:(?:" + KOREAN_ALL + "\\s*)?" + KOREAN_API

@@ -73,10 +73,11 @@ public interface UserRepository {
     void updateDetail(@Param("userId") long userId, @Param("profile") DetailSetUpDto profile);
 
     @Update("""
-            UPDATE users SET nickname = #{profile.nickname}, intro = #{profile.intro},
-                             region = #{profile.regions}, skill_level = #{profile.skillLevel},
-                             preferred_collaborate_style = #{profile.collaborateStyle},
-                             "position" = #{profile.position}, updated_at = CURRENT_TIMESTAMP
+            UPDATE users SET nickname = COALESCE(#{profile.nickname}, nickname), intro = COALESCE(#{profile.intro}, intro),
+                             region = COALESCE(#{profile.regions}, region),
+                             skill_level = COALESCE(#{profile.skillLevel}, skill_level),
+                             preferred_collaborate_style = COALESCE(#{profile.collaborateStyle}, preferred_collaborate_style),
+                             "position" = COALESCE(#{profile.position}, "position"), updated_at = CURRENT_TIMESTAMP
             WHERE user_id = #{userId}
             """)
     void updateProfile(@Param("userId") long userId, @Param("profile") UpdateProfileDto profile);

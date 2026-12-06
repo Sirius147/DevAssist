@@ -42,6 +42,10 @@ class ProjectApiInventoryTest {
     @ParameterizedTest
     @ValueSource(strings = {
             INVENTORY_QUESTION,
+            "전체 api 목록을 조회해주세요",
+            "전체 API 명세 목록을 조회해 주세요.",
+            "API 리스트 전부 조회 부탁드립니다",
+            "등록된 모든 API를 확인해 주실 수 있나요?",
             "현재 프로젝트의 등록된 전체 API 명세 목록을 알려 주세요.",
             "프로젝트 API 목록",
             "이 프로젝트에 등록된 모든 API를 보여줘",
@@ -58,6 +62,8 @@ class ProjectApiInventoryTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "시설 목록 API 경로를 보여주세요",
+            "시설 목록 API를 조회해주세요",
+            "전체 API 목록 중 POST만 조회해 주세요",
             "전체 API 목록 중 POST만 보여주세요",
             "전체 API 목록과 오늘 할 일을 알려주세요",
             "결제 API가 있나요?",
@@ -70,20 +76,21 @@ class ProjectApiInventoryTest {
         assertThat(ProjectQueryIntent.classify(question)).isEqualTo(ProjectQueryIntent.DOCUMENT_QUESTION);
     }
 
-    @Test
-    void fixedCorpusComparesTopThreeEvidenceToCompleteInventoryAndCitations() {
+    @ParameterizedTest
+    @ValueSource(strings = {INVENTORY_QUESTION, "전체 api 목록을 조회해주세요"})
+    void fixedCorpusComparesTopThreeEvidenceToCompleteInventoryAndCitations(String question) {
         when(projects.getDoc(PROJECT_ID)).thenReturn(new PageList<>(SPECS, (long) SPECS.size()));
         when(projects.getTodoList(PROJECT_ID)).thenReturn(new PageList<>(List.of(), 0L));
         when(projects.getProjectById(PROJECT_ID)).thenReturn(Project.builder()
                 .title("시설 지도").projectStatus(ProjectStatus.IN_PROGRESS).currentSize(2).recruitSize(3).build());
         when(knowledge.list(PROJECT_ID)).thenReturn(List.of());
 
-        var legacyEvidence = sourceService().retrieve(PROJECT_ID, INVENTORY_QUESTION);
+        var legacyEvidence = sourceService().retrieve(PROJECT_ID, question);
         assertThat(legacyEvidence).hasSize(3).allMatch(source -> source.id().startsWith("api:"));
 
         beans.addBean("chat", chat);
         beans.addBean("embeddings", embeddings);
-        var result = answerService().answer(PROJECT_ID, INVENTORY_QUESTION);
+        var result = answerService().answer(PROJECT_ID, question);
 
         assertThat(result.mode()).isEqualTo(ProjectAnswerService.Mode.INVENTORY);
         assertThat(result.text()).contains("등록된 API 5개");
