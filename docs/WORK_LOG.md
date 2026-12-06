@@ -81,3 +81,6 @@
 | Render 배포 게이트 | Render는 저장소의 Dockerfile을 직접 빌드하므로 GHCR 게시를 수동 워크플로로 분리했다. 필수 GitHub 검증 뒤 Render 자동 배포가 GHCR 게시 실패에 영향을 받지 않도록 구성했다. | 최신 분기 CI와 Render 재배포 확인 대기 |
 | Vercel 운영 배포 | 비공개 DevMate-frontend의 main을 Vercel 프로젝트로 연결하고 Render API 주소를 빌드 환경에 설정했다. 실제 프론트엔드 Origin을 Render Blueprint의 CORS·로그인 복귀에 반영했다. | Vercel READY 및 공개 HTTP 200, Render health UP, GitHub·Google 요청의 Render HTTPS 콜백 확인. 새 Render 환경 변수 적용과 제공자 로그인은 추가 확인 필요. |
 | Render 데모 시드 | 데모 Blueprint에서만 합성 데이터를 Flyway 반복 마이그레이션으로 활성화했다. | 실제 PostgreSQL에서 시드 최초 적용 및 재실행 시 0건 변경, 프로젝트 3건 확인. Render 공개 서비스 적용은 Blueprint 동기화 이후 확인한다. |
+| 공개 데모 CORS·OAuth 검증 | Vercel 공개 Origin 허용, Render 상태 UP 및 GitHub·Google 운영 콜백을 실제 HTTPS에서 확인했다. | preflight 200, 미인증 API 401과 허용 Origin 헤더, 두 제공자의 인증 페이지 리다이렉트 확인. 사용자 계정 로그인 후 Vue 복귀와 데이터 조회·쓰기 및 화면 캡처는 남았다. |
+| 운영 로그인·UX | 사용자가 GitHub·Google 운영 로그인과 기능 이용을 확인했다. 공개 로그인 토큰 입력을 없애고 로그인 버튼·협업 보드 일러스트·로그아웃과 재로그인 안내를 개선했다. | 로컬 브라우저에서 로그인 화면 확인, Vercel production READY 및 공개 번들에 새 버튼 반영 확인. |
+| 참여·완료 프로젝트 목록 | 사용자 멤버십 역할·상태로 참여 프로젝트와 완료 프로젝트를 읽는 경로를 MyBatis로 옮겼다. | Maven 테스트 21개 통과, 선택 테스트 6개 제외. 사용자 범위·프로젝트 상태·리더 역할 매핑을 확인했다. |

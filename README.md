@@ -1,6 +1,6 @@
 # DevMate
 
-[아키텍처와 사용자 흐름](docs/ARCHITECTURE.md) · [개편 작업 기록](docs/WORK_LOG.md) · [데모 배포](docs/DEPLOYMENT.md)
+[아키텍처와 사용자 흐름](docs/ARCHITECTURE.md) · [진행 현황](docs/STATUS.md) · [개편 작업 기록](docs/WORK_LOG.md) · [데모 배포](docs/DEPLOYMENT.md)
 
 ### 로컬 데모 데이터
 

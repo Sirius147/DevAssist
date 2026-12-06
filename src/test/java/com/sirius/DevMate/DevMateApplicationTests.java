@@ -375,4 +375,31 @@ class DevMateApplicationTests {
             SecurityContextHolder.clearContext();
         }
     }
+
+    @Autowired
+    private com.sirius.DevMate.repository.join.MembershipProjectMapper memberProjects;
+
+    @Test
+    @Transactional
+    void membershipProjectListsScopeRowsByCurrentUserAndProjectState() {
+        Project active = persistProject();
+        Project completed = persistProject();
+        completed.completeProject();
+        User member = User.builder().provider(OAuth2Provider.GITHUB).providerId("member-project-list")
+                .role("USER").build();
+        entityManager.persist(member);
+        entityManager.persist(Membership.builder().user(member).project(active)
+                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build());
+        entityManager.persist(Membership.builder().user(member).project(completed)
+                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.PARTICIPATION).build());
+        entityManager.flush();
+
+        assertThat(memberProjects.participating(member.getUserId())).singleElement().satisfies(project -> {
+            assertThat(project.projectId()).isEqualTo(active.getProjectId());
+            assertThat(project.membershipRole()).isEqualTo(MembershipRole.LEADER);
+        });
+        assertThat(memberProjects.completed(member.getUserId())).singleElement()
+                .satisfies(project -> assertThat(project.projectId()).isEqualTo(completed.getProjectId()));
+        assertThat(memberProjects.participating(member.getUserId() + 1)).isEmpty();
+    }
 }

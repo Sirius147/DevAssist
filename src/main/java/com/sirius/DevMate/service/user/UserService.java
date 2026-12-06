@@ -12,6 +12,7 @@ import com.sirius.DevMate.domain.common.user.StackType;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.repository.user.NotificationInboxMapper;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
 import com.sirius.DevMate.domain.user.Stack;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.UserNotFound;
@@ -40,6 +41,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final StackRepository stackRepository;
     private final NotificationInboxMapper notificationInboxMapper;
+    private final MembershipProjectMapper membershipProjects;
 
     // 로그인한 유저 불러오기
     public User getUser() throws UserNotFound {
@@ -279,46 +281,12 @@ public class UserService {
     }
 
     public PageList<ParticipatingProjectResponseDto> showParticipatingProjects() throws UserNotFound {
-
-        User loginUser = getUser();
-
-        List<Membership> memberships = loginUser.getMyMemberships();
-        List<ParticipatingProjectResponseDto> participatingProjectResponseDtos = new ArrayList<>();
-        for (Membership membership : memberships) {
-            if ((membership.getMembershipStatus() == MembershipStatus.PARTICIPATION) &&
-                    (membership.getProject().getProjectStatus() == ProjectStatus.IN_PROGRESS)) {
-                participatingProjectResponseDtos.add(new ParticipatingProjectResponseDto(
-                        membership.getProject().getProjectId(),
-                        membership.getProject().getTitle(),
-                        membership.getProject().getShortDescription(),
-                        membership.getProject().getProjectStatus(),
-                        membership.getMembershipRole()
-                ));
-            }
-        }
-
-        return new PageList<>(participatingProjectResponseDtos, (long) participatingProjectResponseDtos.size());
+        var rows = membershipProjects.participating(getUser().getUserId());
+        return new PageList<>(rows, (long) rows.size());
     }
 
     public PageList<CompletedProjectResponseDto> showCompletedProjects() throws UserNotFound {
-
-        User loginUser = getUser();
-        List<Membership> memberships = loginUser.getMyMemberships();
-        List<CompletedProjectResponseDto> completedProjectResponseDtos = new ArrayList<>();
-        for (Membership membership : memberships) {
-            if ((membership.getMembershipStatus() == MembershipStatus.PARTICIPATION) &&
-                    (membership.getProject().getProjectStatus() == ProjectStatus.COMPLETED)) {
-                completedProjectResponseDtos.add(new CompletedProjectResponseDto(
-                        membership.getProject().getProjectId(),
-                        membership.getProject().getTitle(),
-                        membership.getProject().getShortDescription(),
-                        membership.getProject().getProjectStatus()
-                ));
-            }
-        }
-
-        return new PageList<>(completedProjectResponseDtos, (long) completedProjectResponseDtos.size());
+        var rows = membershipProjects.completed(getUser().getUserId());
+        return new PageList<>(rows, (long) rows.size());
     }
-
 }
-
