@@ -12,7 +12,7 @@ flowchart LR
     subgraph Render["Render · 백엔드"]
         API["Spring Boot REST API"]
         Auth["Spring Security · OAuth 2.0"]
-        Work["모집 · 프로젝트 · 협업 · 리뷰"]
+        Work["모집 · 프로젝트 · 협업 · 알림 · 리뷰"]
         Rag["Spring AI · 자료 검색과 답변"]
         API --> Auth
         API --> Work
@@ -47,6 +47,7 @@ flowchart LR
 
     Visitor --> SignIn(["GitHub · Google 로그인"])
     Visitor --> Discover(["프로젝트 검색과 상세 조회"])
+    Visitor --> Inbox(["내 알림 조회와 읽음 처리"])
     Applicant --> Apply(["포지션 선택과 지원"])
     Applicant --> Status(["지원 상태 확인과 대기 중인 지원 취소"])
     Lead --> Create(["프로젝트 등록과 모집 인원 설정"])
@@ -65,7 +66,9 @@ flowchart LR
 flowchart TD
     P["리더가 프로젝트 등록"] --> R["모집 중"]
     R --> S["지원자가 포지션을 선택해 지원"]
-    S --> D{"리더 판단"}
+    S --> T["지원서와 수신자별 알림을 함께 저장"]
+    T --> N["앱이 읽지 않은 알림을 조회 · 리더가 알림함 확인"]
+    N --> D{"리더 판단"}
     D -->|거절| X["지원 이력에 거절 표시"]
     D -->|승인| A["지원 승인 · 대기 멤버 등록 · 인원 갱신"]
     A --> F{"정원 충족?"}
@@ -83,5 +86,7 @@ flowchart TD
     Q -->|리더가 완료 처리| K["완료 프로젝트"]
     K --> L["참여자가 동료 리뷰 작성"]
 ```
+
+지원서가 저장될 때 리더에게 새 지원 알림을, 지원자에게 제출 확인 알림을 함께 저장합니다. 앱을 열어 둔 동안 읽지 않은 알림을 주기적으로 조회합니다. 알림함 조회는 읽음 상태를 바꾸지 않으며, 사용자가 직접 읽음 처리한 알림도 이력에 남습니다. 서버는 로그인한 수신자의 행만 조회·갱신합니다.
 
 [프로젝트 소개 PDF](DevAssist-Overview.pdf) · [RAG 평가 결과](RAG_EVALUATION.md) · [배포와 검증](DEPLOYMENT.md)
