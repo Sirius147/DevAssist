@@ -13,6 +13,7 @@ import java.util.List;
 @Mapper
 public interface NotificationInboxMapper {
     record UnreadNotification(Long id, NotificationType type, String content, Instant createdAt) {}
+    record InboxNotification(Long id, NotificationType type, String content, Instant createdAt, boolean read) {}
 
     @Insert("""
             INSERT INTO notification
@@ -46,10 +47,23 @@ public interface NotificationInboxMapper {
             """)
     List<UnreadNotification> lockUnread(long userId);
 
+    @Select("""
+            SELECT notification_id AS id, notification_type AS type, content, created_at, checked AS "read"
+            FROM notification
+            WHERE user_id = #{userId}
+            ORDER BY created_at DESC, notification_id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            """)
+    List<InboxNotification> list(@Param("userId") long userId, @Param("limit") int limit, @Param("offset") long offset);
+
+    @Select("SELECT count(*) FROM notification WHERE user_id = #{userId}")
+    long count(long userId);
+
     @Update("""
             UPDATE notification
-            SET checked = true, read_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = #{userId} AND notification_id = #{notificationId} AND checked = false
+            SET checked = true, read_at = COALESCE(read_at, CURRENT_TIMESTAMP),
+                updated_at = CASE WHEN checked THEN updated_at ELSE CURRENT_TIMESTAMP END
+            WHERE user_id = #{userId} AND notification_id = #{notificationId}
             """)
-    void markRead(@Param("userId") long userId, @Param("notificationId") long notificationId);
+    int markRead(@Param("userId") long userId, @Param("notificationId") long notificationId);
 }
