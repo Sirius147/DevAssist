@@ -7,12 +7,10 @@ import org.springframework.web.server.ResponseStatusException;
 import com.sirius.DevMate.controller.dto.request.*;
 import com.sirius.DevMate.controller.dto.response.*;
 import com.sirius.DevMate.domain.common.project.*;
-import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.ProjectException;
 import com.sirius.DevMate.exception.UserNotFound;
-import com.sirius.DevMate.repository.join.MembershipRepository;
 import com.sirius.DevMate.repository.join.MembershipProjectMapper;
 import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
@@ -20,7 +18,6 @@ import com.sirius.DevMate.repository.project.ProjectDocumentMapper;
 import com.sirius.DevMate.repository.project.ProjectTodoMapper;
 import com.sirius.DevMate.repository.project.ProjectReviewMapper;
 import com.sirius.DevMate.repository.project.ProjectSearchMapper;
-import com.sirius.DevMate.service.join.MembershipService;
 import com.sirius.DevMate.service.user.NotificationService;
 import com.sirius.DevMate.service.user.UserService;
 import lombok.RequiredArgsConstructor;
@@ -39,10 +36,8 @@ import java.util.Map;
 public class ProjectService {
 
     private final UserService userService;
-    private final MembershipService membershipService;
     private final NotificationService notificationService;
     private final ProjectRepository projectRepository;
-    private final MembershipRepository membershipRepository;
     private final ProjectDocumentMapper documentMapper;
     private final ProjectTodoMapper todoMapper;
     private final ProjectReviewMapper reviewMapper;
@@ -76,17 +71,12 @@ public class ProjectService {
         User leader = userService.getUser();
         long projectId = searchMapper.nextProjectId();
         searchMapper.create(projectId, newProjectDto, recruitSize, currentSize);
-        Project project = projectRepository.findById(projectId);
-        membershipService.createMembership(leader, project, MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
+        projectMemberships.create(projectId, leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
     }
 
 
     public Project getProjectById(Long id) {
          return projectRepository.findById(id);
-    }
-
-    public List<Membership> getMemberships(Project project) {
-        return membershipRepository.findByProjectId(project.getProjectId());
     }
 
     public PageList<AllProjectsResponseDto> showAllProjects(PageRequestDto request) {
@@ -101,35 +91,8 @@ public class ProjectService {
 
 
     public PageList<RecruitingProjectResponseDto> showRecruitingProjects() throws UserNotFound {
-        User loginUser = userService.getUser();
-        List<Membership> leaderMemberships = membershipService.getLeaderMembership(loginUser);
-        if (leaderMemberships.isEmpty()) {
-            return new PageList<>(null, 0L);
-        } else {
-
-            List<RecruitingProjectResponseDto> recruitingProjectResponseDtos = new ArrayList<>();
-            for (Membership membership : leaderMemberships) {
-                recruitingProjectResponseDtos.add(
-                        new RecruitingProjectResponseDto(
-                                membership.getProject().getProjectId(),
-                                membership.getProject().getTitle(),
-                                membership.getProject().getRecruitSize(),
-                                membership.getProject().getCurrentSize(),
-                                membership.getProject().getBackendMembers(),
-                                membership.getProject().getCurrentBackend(),
-                                membership.getProject().getFrontendMembers(),
-                                membership.getProject().getCurrentFrontend(),
-                                membership.getProject().getDesignMembers(),
-                                membership.getProject().getCurrentDesign(),
-                                membership.getProject().getPmMembers(),
-                                membership.getProject().getCurrentPm(),
-                                membership.getProject().getProjectStatus()
-                        ));
-
-            }
-
-            return new PageList<>(recruitingProjectResponseDtos, (long) leaderMemberships.size());
-        }
+        var rows = projectMemberships.ledProjects(userService.getUser().getUserId());
+        return new PageList<>(rows.isEmpty() ? null : rows, (long) rows.size());
     }
 
     public PageList<TodoListDto> getTodoList(Long projectId) {
@@ -236,10 +199,7 @@ public class ProjectService {
                     HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
         }
         Long userId = userService.getUser().getUserId();
-        boolean participant = project.getMemberships().stream()
-                .anyMatch(membership -> userId.equals(membership.getUser().getUserId())
-                        && membership.getMembershipStatus() == MembershipStatus.PARTICIPATION);
-        if (!participant) {
+        if (projectMemberships.participantRole(projectId, userId) == null) {
             throw new AccessDeniedException("프로젝트 참여자만 접근할 수 있습니다.");
         }
         return project;
@@ -251,11 +211,7 @@ public class ProjectService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
         }
         Long userId = userService.getUser().getUserId();
-        boolean leader = project.getMemberships().stream()
-                .anyMatch(membership -> userId.equals(membership.getUser().getUserId())
-                        && membership.getMembershipRole() == MembershipRole.LEADER
-                        && membership.getMembershipStatus() == MembershipStatus.PARTICIPATION);
-        if (!leader) {
+        if (projectMemberships.participantRole(projectId, userId) != MembershipRole.LEADER) {
             throw new AccessDeniedException("프로젝트 리더만 상태를 변경할 수 있습니다.");
         }
         return project;

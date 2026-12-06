@@ -257,7 +257,10 @@ class DevMateApplicationTests {
             applicationService.processApplication(projectId, pending, true);
             assertThat(jdbc.queryForObject("SELECT project_status FROM project WHERE project_id = ?", String.class, projectId))
                     .isEqualTo("IN_PROGRESS");
-            assertThat(project.getCurrentSize()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT current_size FROM project WHERE project_id = ?", Integer.class, projectId))
+                    .isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT current_frontend FROM project WHERE project_id = ?", Integer.class, projectId))
+                    .isEqualTo(1);
             assertThat(applications.listByUser(applicant.getUserId()).getFirst().applicationStatus())
                     .isEqualTo(ApplicationStatus.APPROVAL);
             assertThat(jdbc.queryForList("SELECT membership_status FROM membership WHERE project_id = ?", String.class, projectId))
@@ -337,12 +340,15 @@ class DevMateApplicationTests {
             assertThat(page.totalCount()).isEqualTo(1);
             var item = page.content().getFirst();
             assertThat(item.title()).isEqualTo("새 프로젝트");
+            assertThat(projectService.showRecruitingProjects().content()).singleElement()
+                    .satisfies(led -> assertThat(led.ProjectId()).isEqualTo(item.projectId()));
             Project project = projectService.getProjectById(item.projectId());
-            assertThat(project.getMemberships()).singleElement().satisfies(member -> {
-                assertThat(member.getUser().getUserId()).isEqualTo(leader.getUserId());
-                assertThat(member.getMembershipRole()).isEqualTo(MembershipRole.LEADER);
-                assertThat(member.getMembershipStatus()).isEqualTo(MembershipStatus.PARTICIPATION);
-            });
+            assertThat(project.getProjectStatus()).isEqualTo(ProjectStatus.RECRUITING);
+            assertThat(project.getShortDescription()).isEqualTo("프로젝트 등록 검증");
+            assertThat(jdbc.queryForList("""
+                    SELECT membership_role FROM membership
+                    WHERE project_id = ? AND user_id = ? AND membership_status = 'PARTICIPATION'
+                    """, String.class, item.projectId(), leader.getUserId())).containsExactly("LEADER");
         } finally {
             SecurityContextHolder.clearContext();
         }

@@ -1,13 +1,11 @@
 package com.sirius.DevMate.service.user;
 
-import com.sirius.DevMate.domain.common.project.MembershipRole;
 import com.sirius.DevMate.domain.common.sys.NotificationType;
 import com.sirius.DevMate.domain.common.project.Position;
-import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
-import jakarta.persistence.EntityManager;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.ProjectException;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
 import com.sirius.DevMate.repository.user.NotificationInboxMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,11 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationInboxMapper notifications;
-    private final EntityManager entityManager;
+    private final MembershipProjectMapper memberships;
 
     private void createNotification(User user, NotificationType type, String content) {
-        // Make pending JPA writes visible to the mapper on the shared transaction.
-        entityManager.flush();
         notifications.insert(user.getUserId(), type, content);
     }
 
@@ -35,23 +31,13 @@ public class NotificationService {
                 loginUser.getNickname() + "가 포지션: " + position +
                 "으로 지원하였습니다!";
 
-        User projectLeader = project.getMemberships().
-                stream()
-                .filter(membership -> membership.getMembershipRole().equals(MembershipRole.LEADER))
-                .map(Membership::getUser)
-                .findFirst()
-                .orElseThrow(() -> new ProjectException("leader Not Found"));
+        Long leaderId = memberships.leaderId(project.getProjectId());
+        if (leaderId == null) {
+            throw new ProjectException("leader Not Found");
+        }
 
-        createNotification(
-                loginUser,
-                NotificationType.APPLICATION_SUBMITTED,
-                applicantContent);
-
-        createNotification(
-                projectLeader,
-                NotificationType.APPLICATION_SUBMITTED,
-                leaderContent
-        );
+        createNotification(loginUser, NotificationType.APPLICATION_SUBMITTED, applicantContent);
+        notifications.insert(leaderId, NotificationType.APPLICATION_SUBMITTED, leaderContent);
 
     }
 

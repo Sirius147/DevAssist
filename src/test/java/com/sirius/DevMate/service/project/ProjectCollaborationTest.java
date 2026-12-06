@@ -1,12 +1,11 @@
 package com.sirius.DevMate.service.project;
 
-import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.domain.common.project.MembershipRole;
 import com.sirius.DevMate.domain.common.project.ProjectStatus;
-import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.controller.dto.request.ReviewContentDto;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.domain.user.User;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
 import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
 import com.sirius.DevMate.service.user.UserService;
@@ -30,7 +29,10 @@ class ProjectCollaborationTest {
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final ProjectReviewMapper reviews = mock(ProjectReviewMapper.class);
     private final ProjectLifecycleMapper lifecycle = mock(ProjectLifecycleMapper.class);
-    private final ProjectService service = new ProjectService(users, null, null, projects, null, mock(ProjectDocumentMapper.class), mock(ProjectTodoMapper.class), reviews, mock(ProjectSearchMapper.class), lifecycle, null);
+    private final MembershipProjectMapper memberships = mock(MembershipProjectMapper.class);
+    private final ProjectService service = new ProjectService(users, null, projects,
+            mock(ProjectDocumentMapper.class), mock(ProjectTodoMapper.class), reviews,
+            mock(ProjectSearchMapper.class), lifecycle, memberships);
 
     @Test
     void nonParticipantCannotReadProjectDocuments() {
@@ -44,8 +46,7 @@ class ProjectCollaborationTest {
     void participantCannotModifyOrDeleteResourcesOutsideTheProject() {
         User user = User.builder().userId(9L).build();
         Project project = Project.builder().build();
-        project.getMemberships().add(Membership.builder().user(user)
-                .membershipStatus(MembershipStatus.PARTICIPATION).build());
+        when(memberships.participantRole(1L, user.getUserId())).thenReturn(MembershipRole.MEMBER);
         when(projects.findById(1L)).thenReturn(project);
         when(users.getUser()).thenReturn(user);
 
@@ -62,10 +63,8 @@ class ProjectCollaborationTest {
         User leader = User.builder().userId(9L).build();
         User member = User.builder().userId(10L).build();
         Project project = Project.builder().projectStatus(ProjectStatus.IN_PROGRESS).build();
-        project.getMemberships().add(Membership.builder().user(leader)
-                .membershipRole(MembershipRole.LEADER).membershipStatus(MembershipStatus.PARTICIPATION).build());
-        project.getMemberships().add(Membership.builder().user(member)
-                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.PARTICIPATION).build());
+        when(memberships.participantRole(1L, leader.getUserId())).thenReturn(MembershipRole.LEADER);
+        when(memberships.participantRole(1L, member.getUserId())).thenReturn(MembershipRole.MEMBER);
         when(projects.lockById(1L)).thenReturn(project);
         when(users.getUser()).thenReturn(member);
 
@@ -80,8 +79,7 @@ class ProjectCollaborationTest {
     void memberCanReviewOnlyOnceAndOnlyAfterCompletion() {
         User member = User.builder().userId(10L).build();
         Project project = Project.builder().projectStatus(ProjectStatus.IN_PROGRESS).build();
-        project.getMemberships().add(Membership.builder().user(member)
-                .membershipRole(MembershipRole.MEMBER).membershipStatus(MembershipStatus.PARTICIPATION).build());
+        when(memberships.participantRole(1L, member.getUserId())).thenReturn(MembershipRole.MEMBER);
         when(projects.findById(1L)).thenReturn(project);
         when(users.getUser()).thenReturn(member);
         ReviewContentDto review = new ReviewContentDto(5, "Collaboration went well.");

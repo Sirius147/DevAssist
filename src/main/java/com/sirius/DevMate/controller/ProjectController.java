@@ -9,7 +9,6 @@ import com.sirius.DevMate.domain.join.Review;
 import com.sirius.DevMate.exception.ProjectException;
 import com.sirius.DevMate.exception.UserNotFound;
 import com.sirius.DevMate.service.join.ApplicationService;
-import com.sirius.DevMate.service.join.MembershipService;
 import com.sirius.DevMate.service.project.ProjectService;
 import com.sirius.DevMate.service.user.UserService;
 import jakarta.validation.Valid;
@@ -29,7 +28,6 @@ public class ProjectController {
 
     private final UserService userService;
     private final ProjectService projectService;
-    private final MembershipService membershipService;
     private final ApplicationService applicationService;
 
     @ResponseBody

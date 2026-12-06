@@ -11,7 +11,8 @@ import com.sirius.DevMate.domain.common.project.ProjectStatus;
 import com.sirius.DevMate.domain.project.Project;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.repository.join.ApplicationHistoryMapper;
-import com.sirius.DevMate.repository.join.MembershipRepository;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
+import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
 import com.sirius.DevMate.repository.user.UserRepository;
 import com.sirius.DevMate.service.project.ProjectService;
@@ -33,9 +34,9 @@ public class ApplicationService {
     private final UserService userService;
     private final ProjectService projectService;
     private final NotificationService notificationService;
-    private final MembershipService membershipService;
     private final ProjectRepository projectRepository;
-    private final MembershipRepository membershipRepository;
+    private final MembershipProjectMapper memberships;
+    private final ProjectLifecycleMapper lifecycle;
     private final ApplicationHistoryMapper applications;
     private final UserRepository userRepository;
 
@@ -43,7 +44,7 @@ public class ApplicationService {
         Project project = requireProject(projectRepository.lockById(projectId));
         requireOpening(project, position);
         User applicant = userService.getUser();
-        if (membershipRepository.existByUserId(applicant.getUserId(), projectId)
+        if (memberships.exists(projectId, applicant.getUserId())
                 || applications.submit(projectId, applicant.getUserId(), position, content) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 지원했거나 참여 중인 프로젝트입니다.");
         }
@@ -73,10 +74,10 @@ public class ApplicationService {
 
         requireOpening(project, candidate.position());
         applications.decide(projectId, applicationId, ApplicationStatus.APPROVAL);
-        membershipService.createMembership(applicant, project, MembershipRole.MEMBER, MembershipStatus.WAITING);
-        project.addApprovedMember(candidate.position());
+        memberships.create(projectId, applicant.getUserId(), MembershipRole.MEMBER, MembershipStatus.WAITING);
+        lifecycle.addApprovedMember(projectId, candidate.position());
         notificationService.notifyApplicationAcceptedNotification(leader, applicant, project);
-        if (project.getCurrentSize().equals(project.getRecruitSize())) {
+        if (project.getCurrentSize() + 1 == project.getRecruitSize()) {
             projectService.endRecruitingStartProject(projectId);
         }
     }
@@ -100,11 +101,7 @@ public class ApplicationService {
     }
 
     private void requireLeader(Project project, User user) {
-        boolean leader = project.getMemberships().stream()
-                .anyMatch(member -> member.getMembershipRole() == MembershipRole.LEADER
-                        && member.getMembershipStatus() == MembershipStatus.PARTICIPATION
-                        && user.getUserId().equals(member.getUser().getUserId()));
-        if (!leader) {
+        if (memberships.participantRole(project.getProjectId(), user.getUserId()) != MembershipRole.LEADER) {
             throw new AccessDeniedException("프로젝트 리더만 지원서를 관리할 수 있습니다.");
         }
     }
