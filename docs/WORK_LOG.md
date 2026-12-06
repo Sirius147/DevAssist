@@ -78,3 +78,4 @@
 | GitHub·배포 준비 | 백엔드 modernization과 독립 비공개 프론트엔드 저장소를 푸시했다. 로컬 운영 이미지와 호스트용 설정, GHCR 게시 워크플로를 추가했다. | 프론트 원격 CI 성공. 백엔드 Maven 테스트 20개 통과, 선택 평가 5개 제외. 실제 운영 프로필 컨테이너에서 Flyway v5·health UP·OpenAPI 확인. Vercel 팀 접근 승인과 백엔드 호스트 선정 대기. |
 | Render 배포 경로 | Vercel 팀 조회 복구를 확인했다. Render 무료 Docker 웹 서비스·PostgreSQL 17·Key Value를 정의하는 Blueprint를 추가하고 관리형 Redis URL 및 DB 연결 설정을 구현했다. GHCR 기존 패키지의 push 403은 저장소 출처 라벨을 붙인 새 패키지 이름으로 재시도한다. | Blueprint YAML 파싱 및 Maven clean verify 성공. Render 워크스페이스 연결과 원격 배포는 미검증. |
 | Render 공개 백엔드 | 사용자가 등록한 Render Blueprint의 공개 Actuator와 Swagger JSON 응답을 확인했다. OAuth 인증 시작에서 이전 도메인으로 전송되던 고정 콜백을 제거했다. | 공개 health UP, OpenAPI DevMate API 확인. 새 Render 리비전의 콜백과 Vercel CORS 검증 대기. Vercel 팀 접근은 정상이나 비공개 GitHub 저장소 접근은 미승인. |
+| Render 배포 게이트 | Render는 저장소의 Dockerfile을 직접 빌드하므로 GHCR 게시를 수동 워크플로로 분리했다. 필수 GitHub 검증 뒤 Render 자동 배포가 GHCR 게시 실패에 영향을 받지 않도록 구성했다. | 최신 분기 CI와 Render 재배포 확인 대기 |
