@@ -1,6 +1,8 @@
 name: Publish backend image
 
 on:
+  push:
+    branches: [modernization]
   workflow_dispatch:
 
 permissions:
