@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +40,14 @@ public class ProjectSourceService {
             log.warn("Project vector retrieval failed: {}", ex.getClass().getSimpleName());
             return lexical;
         }
+    }
+
+    List<ProjectSource> apiInventory(long projectId) {
+        // The same project permission check as the normal API specification list.
+        return projects.getDoc(projectId).content().stream()
+                .map(doc -> new ProjectSource("api:" + doc.docId(), doc.name(),
+                        (Objects.toString(doc.method(), "") + " " + text(doc.path())).strip()))
+                .toList();
     }
 
     List<ProjectSource> collect(long projectId) {

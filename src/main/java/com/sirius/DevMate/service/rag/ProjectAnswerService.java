@@ -31,6 +31,29 @@ public class ProjectAnswerService {
     private final ObjectProvider<ChatModel> models;
 
     public Answer answer(long projectId, String question) {
+        return switch (ProjectQueryIntent.classify(question)) {
+            case API_INVENTORY_KOREAN -> apiInventory(projectId, false);
+            case API_INVENTORY_ENGLISH -> apiInventory(projectId, true);
+            case DOCUMENT_QUESTION -> answerFromEvidence(projectId, question);
+        };
+    }
+
+    private Answer apiInventory(long projectId, boolean english) {
+        List<ProjectSource> specs = sources.apiInventory(projectId);
+        if (specs.isEmpty()) {
+            return new Answer(Mode.INVENTORY, english
+                    ? "No API specifications are registered for this project."
+                    : "이 프로젝트에 등록된 API 명세가 없습니다.", List.of());
+        }
+
+        String title = english ? "Registered project APIs (%d)" : "프로젝트에 등록된 API %d개";
+        String items = specs.stream()
+                .map(spec -> "- [%s] %s %s".formatted(spec.id(), spec.title(), spec.content()).stripTrailing())
+                .collect(Collectors.joining("\n"));
+        return new Answer(Mode.INVENTORY, title.formatted(specs.size()) + "\n\n" + items, references(specs));
+    }
+
+    private Answer answerFromEvidence(long projectId, String question) {
         List<ProjectSource> evidence = sources.retrieve(projectId, question);
         if (evidence.isEmpty()) {
             return fallback(question);
@@ -99,7 +122,7 @@ public class ProjectAnswerService {
         return content.length() <= limit ? content : content.substring(0, limit) + "…";
     }
 
-    public enum Mode { GROUNDED, EXCERPTS, GUIDANCE }
+    public enum Mode { INVENTORY, GROUNDED, EXCERPTS, GUIDANCE }
     public record SourceReference(String id, String title) {}
     public record Answer(Mode mode, String text, List<SourceReference> sources) {}
 }

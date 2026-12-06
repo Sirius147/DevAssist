@@ -39,7 +39,7 @@ public interface ApplicationHistoryMapper {
                @Param("position") Position position, @Param("content") String content);
 
     @Select("""
-            SELECT a.application_id, u.nickname, a.apply_position, a.content, a.application_status
+            SELECT a.application_id, u.nickname, a.apply_position, a.content, a.application_status, a.user_id
             FROM application a JOIN users u ON u.user_id = a.user_id
             WHERE a.project_id = #{projectId} ORDER BY a.application_id
             """)
