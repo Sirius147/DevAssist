@@ -1,5 +1,9 @@
 package com.sirius.DevMate.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
 import com.sirius.DevMate.config.security.controller.dto.response.NicknameAvailableResponseDto;
 import com.sirius.DevMate.controller.dto.request.NewProjectDto;
 import com.sirius.DevMate.controller.dto.request.PageRequestDto;
@@ -21,6 +25,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "모집과 프로필")
+@SecurityRequirement(name = "bearerAuth")
 @Controller
 @RequiredArgsConstructor
 @RequestMapping("/main")
@@ -101,7 +107,7 @@ public class MainController {
     }
 
     @PostMapping("/new-project")
-    public ResponseEntity<Void> makeProject(@RequestBody NewProjectDto newProjectDto) throws UserNotFound, ProjectException {
+    public ResponseEntity<Void> makeProject(@Valid @RequestBody NewProjectDto newProjectDto) throws UserNotFound, ProjectException {
         projectService.newProject(newProjectDto);
         return new ResponseEntity<>(HttpStatus.OK);
     }

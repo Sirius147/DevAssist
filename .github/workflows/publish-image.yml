@@ -1,0 +1,48 @@
+name: Publish backend image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      DEVMATE_RUN_POSTGRES_MIGRATION_TEST: 'true'
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: devmate
+          POSTGRES_USER: devmate
+          POSTGRES_PASSWORD: devmate-local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devmate -d devmate"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn --batch-mode --no-transfer-progress verify
+      - name: Build and publish immutable image tag
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          image="ghcr.io/${REPOSITORY,,}-backend:${REVISION}"
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.source=https://github.com/$REPOSITORY" -t "$image" .
+          docker push "$image"

@@ -46,8 +46,8 @@ public class SecurityConfig {
                                 , "/oauth2/**"
                                 , "/auth/**"
                                 ,"/.well-known/**"
-                                , "/ws-chat/**"     // stomp
                                 , "/actuator/health", "/actuator/info"
+                                , "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

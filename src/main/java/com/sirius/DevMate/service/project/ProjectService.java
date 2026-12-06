@@ -1,23 +1,23 @@
 package com.sirius.DevMate.service.project;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.sirius.DevMate.controller.dto.request.*;
 import com.sirius.DevMate.controller.dto.response.*;
 import com.sirius.DevMate.domain.common.project.*;
-import com.sirius.DevMate.domain.join.Membership;
-import com.sirius.DevMate.domain.join.Review;
-import com.sirius.DevMate.domain.project.Doc;
 import com.sirius.DevMate.domain.project.Project;
-import com.sirius.DevMate.domain.project.TodoList;
-import com.sirius.DevMate.domain.project.chat.ChatChannel;
-import com.sirius.DevMate.domain.project.chat.ChatMembership;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.ProjectException;
 import com.sirius.DevMate.exception.UserNotFound;
-import com.sirius.DevMate.repository.join.MembershipRepository;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
+import com.sirius.DevMate.repository.project.ProjectLifecycleMapper;
 import com.sirius.DevMate.repository.project.ProjectRepository;
-import com.sirius.DevMate.repository.project.chat.ChatChannelRepository;
-import com.sirius.DevMate.repository.project.chat.ChatMembershipRepository;
-import com.sirius.DevMate.service.join.MembershipService;
+import com.sirius.DevMate.repository.project.ProjectDocumentMapper;
+import com.sirius.DevMate.repository.project.ProjectTodoMapper;
+import com.sirius.DevMate.repository.project.ProjectReviewMapper;
+import com.sirius.DevMate.repository.project.ProjectSearchMapper;
 import com.sirius.DevMate.service.user.NotificationService;
 import com.sirius.DevMate.service.user.UserService;
 import lombok.RequiredArgsConstructor;
@@ -36,12 +36,14 @@ import java.util.Map;
 public class ProjectService {
 
     private final UserService userService;
-    private final MembershipService membershipService;
     private final NotificationService notificationService;
     private final ProjectRepository projectRepository;
-    private final MembershipRepository membershipRepository;
-    private final ChatChannelRepository chatChannelRepository;
-    private final ChatMembershipRepository chatMembershipRepository;
+    private final ProjectDocumentMapper documentMapper;
+    private final ProjectTodoMapper todoMapper;
+    private final ProjectReviewMapper reviewMapper;
+    private final ProjectSearchMapper searchMapper;
+    private final ProjectLifecycleMapper lifecycle;
+    private final MembershipProjectMapper projectMemberships;
     private static final Integer LIST_SIZE = 10;
 
     public void newProject(NewProjectDto newProjectDto) throws UserNotFound, ProjectException {
@@ -66,369 +68,169 @@ public class ProjectService {
             throw new ProjectException("현재 pm 인원이 전체 pm 인원보다 많습니다!");
         }
 
-        Project newProject = Project
-                .builder()
-                .title(newProjectDto.title())
-                .shortDescription(newProjectDto.shortDescription())
-                .recruitSize(recruitSize)
-                .currentSize(currentSize)
-                .startDate(newProjectDto.startDate())
-                .endDate(newProjectDto.endDate())
-                .collaborateStyle(newProjectDto.collaborateStyle())
-                .preferredRegion(newProjectDto.preferredRegion())
-                .projectLevel(newProjectDto.projectLevel())
-                .projectStatus(ProjectStatus.RECRUITING)
-                .backendMembers(newProjectDto.backendMembers())
-                .currentBackend(newProjectDto.currentBackend())
-                .frontendMembers(newProjectDto.frontendMembers())
-                .currentFrontend(newProjectDto.currentFrontend())
-                .designMembers(newProjectDto.designMembers())
-                .currentDesign(newProjectDto.currentDesign())
-                .pmMembers(newProjectDto.pmMembers())
-                .currentPm(newProjectDto.currentPm())
-                .build();
-
-        Membership newMembership = Membership
-                .builder()
-                .user(userService.getUser())
-                .project(newProject)
-                .membershipRole(MembershipRole.LEADER)
-                .membershipStatus(MembershipStatus.PARTICIPATION)
-                .build();
-        membershipRepository.save(newMembership);
-        newProject.getMemberships().add(newMembership);
-        userService.getUser().getMyMemberships().add(newMembership);
-
-        projectRepository.save(newProject);
-
+        User leader = userService.getUser();
+        long projectId = searchMapper.nextProjectId();
+        searchMapper.create(projectId, newProjectDto, recruitSize, currentSize);
+        projectMemberships.create(projectId, leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
     }
+
 
     public Project getProjectById(Long id) {
          return projectRepository.findById(id);
     }
 
-    public List<Membership> getMemberships(Project project) {
-        return membershipRepository.findByProjectId(project.getProjectId());
+    public PageList<AllProjectsResponseDto> showAllProjects(PageRequestDto request) {
+        return new PageList<>(searchMapper.list(request.sortBy(), LIST_SIZE, pageOffset(request.page())),
+                searchMapper.countAll());
     }
 
-    public PageList<AllProjectsResponseDto> showAllProjects(PageRequestDto pageRequestDto) {
-       PageList<Project> projectPageList = projectRepository.findAll(pageRequestDto.page(),LIST_SIZE, pageRequestDto.sortBy());
-        List<AllProjectsResponseDto> allProjectsResponseDtos = new ArrayList<>();
-        for (Project project : projectPageList.content()) {
-            allProjectsResponseDtos.add(
-                    new AllProjectsResponseDto(
-                            project.getProjectId(),
-                            project.getTitle(),
-                            project.getShortDescription(),
-                            project.getRecruitSize(),
-                            project.getCurrentSize(),
-                            project.getStartDate(),
-                            project.getEndDate(),
-                            project.getCollaborateStyle(),
-                            project.getPreferredRegion(),
-                            project.getProjectLevel(),
-                            project.getProjectStatus(),
-                            project.getBackendMembers(),
-                            project.getCurrentBackend(),
-                            project.getFrontendMembers(),
-                            project.getCurrentFrontend(),
-                            project.getDesignMembers(),
-                            project.getCurrentDesign(),
-                            project.getPmMembers(),
-                            project.getCurrentPm()
-                    )
-            );
-        }
-       return new PageList<>(allProjectsResponseDtos, projectPageList.totalCount());
+
+    public PageList<AllProjectsResponseDto> searchProject(ProjectSearchRequestDto filter) {
+        return new PageList<>(searchMapper.search(filter, LIST_SIZE, pageOffset(filter.getPage())), searchMapper.count(filter));
     }
 
-    public PageList<AllProjectsResponseDto> searchProject(ProjectSearchRequestDto projectSearchConditionDto) {
-        PageList<Project> projectPageList = projectRepository.findByCondition(
-                projectSearchConditionDto.getPage(),
-                LIST_SIZE,
-                "updatedAt",
-                projectSearchConditionDto.getRegions(),
-                projectSearchConditionDto.getCollaborateStyle(),
-                projectSearchConditionDto.getSkillLevel(),
-                projectSearchConditionDto.getProjectStatus());
-        List<AllProjectsResponseDto> allProjectsResponseDtos = new ArrayList<>();
-        for (Project project : projectPageList.content()) {
-            allProjectsResponseDtos.add(
-                    new AllProjectsResponseDto(
-                            project.getProjectId(),
-                            project.getTitle(),
-                            project.getShortDescription(),
-                            project.getRecruitSize(),
-                            project.getCurrentSize(),
-                            project.getStartDate(),
-                            project.getEndDate(),
-                            project.getCollaborateStyle(),
-                            project.getPreferredRegion(),
-                            project.getProjectLevel(),
-                            project.getProjectStatus(),
-                            project.getBackendMembers(),
-                            project.getCurrentBackend(),
-                            project.getFrontendMembers(),
-                            project.getCurrentFrontend(),
-                            project.getDesignMembers(),
-                            project.getCurrentDesign(),
-                            project.getPmMembers(),
-                            project.getCurrentPm()
-                    )
-            );
-        }
-        return new PageList<>(allProjectsResponseDtos, projectPageList.totalCount());
-
-    }
 
     public PageList<RecruitingProjectResponseDto> showRecruitingProjects() throws UserNotFound {
-        User loginUser = userService.getUser();
-        List<Membership> leaderMemberships = membershipService.getLeaderMembership(loginUser);
-        if (leaderMemberships.isEmpty()) {
-            return new PageList<>(null, 0L);
-        } else {
-
-            List<RecruitingProjectResponseDto> recruitingProjectResponseDtos = new ArrayList<>();
-            for (Membership membership : leaderMemberships) {
-                recruitingProjectResponseDtos.add(
-                        new RecruitingProjectResponseDto(
-                                membership.getProject().getProjectId(),
-                                membership.getProject().getTitle(),
-                                membership.getProject().getRecruitSize(),
-                                membership.getProject().getCurrentSize(),
-                                membership.getProject().getBackendMembers(),
-                                membership.getProject().getCurrentBackend(),
-                                membership.getProject().getFrontendMembers(),
-                                membership.getProject().getCurrentFrontend(),
-                                membership.getProject().getDesignMembers(),
-                                membership.getProject().getCurrentDesign(),
-                                membership.getProject().getPmMembers(),
-                                membership.getProject().getCurrentPm(),
-                                membership.getProject().getProjectStatus()
-                        ));
-
-            }
-
-            return new PageList<>(recruitingProjectResponseDtos, (long) leaderMemberships.size());
-        }
+        var rows = projectMemberships.ledProjects(userService.getUser().getUserId());
+        return new PageList<>(rows.isEmpty() ? null : rows, (long) rows.size());
     }
 
     public PageList<TodoListDto> getTodoList(Long projectId) {
-        Project project = projectRepository.findById(projectId);
-        // 정렬 먼저 1순위 priority 2순위 endDate
-        project.getTodoLists().sort(
-                Comparator.comparing(TodoList::getPriority)
-                        .thenComparing(TodoList::getEndDate)
-        );
-
-        List<TodoListDto> todoListDtos = new ArrayList<>();
-        for (TodoList todoList : project.getTodoLists()) {
-            todoListDtos.add(
-                    new TodoListDto(
-                            todoList.getToDoListId(),
-                            todoList.getProject().getTitle(),
-                            todoList.getTitle(),
-                            todoList.getPosition(),
-                            todoList.getContent(),
-                            todoList.getPriority(),
-                            todoList.getStartDate(),
-                            todoList.getEndDate(),
-                            todoList.isDone(),
-                            todoList.getUpdatedAt()
-                    )
-            );
-        }
-
-        return new PageList<>(todoListDtos, (long) project.getTodoLists().size());
+        requireParticipant(projectId);
+        List<TodoListDto> todos = todoMapper.list(projectId);
+        return new PageList<>(todos, (long) todos.size());
     }
+
 
     public PageList<DocDto> getDoc(Long projectId) {
-        Project project = projectRepository.findById(projectId);
-        List<DocDto> docDtos = new ArrayList<>();
-        for (Doc doc : project.getDocs()) {
-            docDtos.add(
-                    new DocDto(
-                            doc.getDocId(),
-                            doc.getProject().getTitle(),
-                            doc.getName(),
-                            doc.getMethod(),
-                            doc.getPath(),
-                            doc.getResponseExample(),
-                            doc.getParameter()
-                    )
-            );
-        }
-        return new PageList<>(docDtos, (long) docDtos.size());
+        requireParticipant(projectId);
+        List<DocDto> documents = documentMapper.list(projectId);
+        return new PageList<>(documents, (long) documents.size());
     }
 
-    public void createNewDoc(Long projectId, NewDocRequestDto newDocRequestDto) {
-
-        Project project = projectRepository.findById(projectId);
-
-        Doc newDoc = Doc.builder()
-                .project(project)
-                .name(newDocRequestDto.name())
-                .method(newDocRequestDto.method())
-                .path(newDocRequestDto.path())
-                .responseExample(newDocRequestDto.responseExample())
-                .parameter(newDocRequestDto.parameter())
-                .build();
-
-        projectRepository.saveProjectDoc(newDoc);
-        project.getDocs().add(newDoc);
+    public void createNewDoc(Long projectId, NewDocRequestDto request) {
+        requireParticipant(projectId);
+        documentMapper.create(projectId, request);
     }
 
-    public void updateDoc(Long docId, Map<String, Object> requestMapper) {
-        Doc updateDoc = projectRepository.findDocById(docId);
-
-        if (requestMapper.containsKey("name")) {
-            updateDoc.changeName((String) requestMapper.get("name"));
+    public void updateDoc(Long projectId, Long docId, UpdateDocRequestDto request) {
+        requireParticipant(projectId);
+        if (documentMapper.update(projectId, docId, request) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "문서를 찾을 수 없습니다.");
         }
-        if (requestMapper.containsKey("path")) {
-            updateDoc.changePath((String) requestMapper.get("path"));
-        }
-        if (requestMapper.containsKey("method")) {
-            updateDoc.changeMethod((RequestMethod) requestMapper.get("method"));
-        }
-        if (requestMapper.containsKey("responseExample")) {
-            updateDoc.changeResponseExample((String) requestMapper.get("responseExample"));
-        }
-        if (requestMapper.containsKey("parameter")) {
-            updateDoc.changeParameter((String) requestMapper.get("parameter"));
-        }
-
-
-
     }
 
     public void deleteDoc(Long projectId, Long docId) {
-        Project project = projectRepository.findById(projectId);
-        project.getDocs().remove(projectRepository.findDocById(docId));
-        projectRepository.deleteDoc(docId);
-
+        requireParticipant(projectId);
+        if (documentMapper.delete(projectId, docId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "문서를 찾을 수 없습니다.");
+        }
     }
 
-    public void createNewToDoList(Long projectId, NewToDoListRequestDto newToDoListRequestDto) {
-        Project project = projectRepository.findById(projectId);
-        TodoList newTodoList = TodoList.builder()
-                .project(project)
-                .title(newToDoListRequestDto.title())
-                .position(newToDoListRequestDto.position())
-                .content(newToDoListRequestDto.content())
-                .priority(newToDoListRequestDto.priority())
-                .startDate(newToDoListRequestDto.startDate())
-                .endDate(newToDoListRequestDto.endDate())
-                .done(newToDoListRequestDto.done())
-                .build();
 
-        projectRepository.saveProjectTodoList(newTodoList);
-        project.getTodoLists().add(newTodoList);
+    public void createNewToDoList(Long projectId, NewToDoListRequestDto todo) {
+        requireParticipant(projectId);
+        todoMapper.create(projectId, todo);
     }
 
-    public void updateTodoList(Long todoListId, Map<String, Object> map) {
-        TodoList todoList = projectRepository.findTodoListById(todoListId);
-
-        if (map.containsKey("title")) {
-            todoList.changeTitle(map.get("title"));
+    public void updateTodoList(Long projectId, Long todoId, UpdateTodoListRequestDto todo) {
+        requireParticipant(projectId);
+        if (todoMapper.update(projectId, todoId, todo) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다.");
         }
-        if (map.containsKey("position")) {
-            todoList.changePosition((Position) map.get("position"));
-        }
-        if (map.containsKey("content")) {
-            todoList.changeContent((String) map.get("content"));
-        }
-        if (map.containsKey("priority")) {
-            todoList.changePriority((Priority) map.get("priority"));
-        }
-        if (map.containsKey("startDate")) {
-            todoList.changeStartDate((LocalDate) map.get("startDate"));
-        }
-        if (map.containsKey("endDate")) {
-            todoList.changeEndDate((LocalDate) map.get("endDate"));
-        }
-        if (map.containsKey("done")) {
-            todoList.changeDone((Boolean) map.get("done"));
-        }
-
-
-
     }
 
-    public void deleteTodoList(Long projectId, Long todoListId) {
-        Project project = projectRepository.findById(projectId);
-        project.getTodoLists().remove(projectRepository.findTodoListById(todoListId));
-        projectRepository.deleteTodoList(todoListId);
+    public void deleteTodoList(Long projectId, Long todoId) {
+        requireParticipant(projectId);
+        if (todoMapper.delete(projectId, todoId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다.");
+        }
     }
+
 
     public void completeProject(Long projectId) {
-        Project project = projectRepository.findById(projectId);
-        project.completeProject();
-        ChatChannel chatChannel = project.getChatChannel();
-        project.openChatChannel(null);
-        // 챗 채널 페쇄
-        chatChannelRepository.delete(chatChannel);
+        requireLockedLeader(projectId);
+        transition(projectId, ProjectStatus.IN_PROGRESS, ProjectStatus.COMPLETED);
+    }
+
+    public void startProjectAsLeader(Long projectId) {
+        startProject(requireLockedLeader(projectId));
     }
 
     public void endRecruitingStartProject(Long projectId) {
-        // 팀 챗 개설, project Status 변경
-        Project project = projectRepository.findById(projectId);
-        project.changeProjectStatus(ProjectStatus.IN_PROGRESS);
-        membershipService.updateProjectMembershipStatus(project);
-
-
-        ChatChannel chatChannel = ChatChannel.builder()
-                .project(project)
-                .name(project.getTitle())
-                .size(project.getCurrentSize())
-                .build();
-
-        chatChannelRepository.save(chatChannel);
-        project.openChatChannel(chatChannel);
-
-        for (Membership membership : project.getMemberships()) {
-            User chatUser = membership.getUser();
-            ChatMembership newChatMembership = ChatMembership.builder()
-                    .user(chatUser)
-                    .chatChannel(chatChannel)
-                    .build();
-
-            chatMembershipRepository.save(newChatMembership);
-            chatChannel.getChatMemberships().add(newChatMembership);
-
+        Project project = projectRepository.lockById(projectId);
+        if (project == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
         }
+        startProject(project);
+    }
 
-        notificationService.notifyProjectStartNotification(project.getMemberships());
+    private void startProject(Project project) {
+        long projectId = project.getProjectId();
+        transition(projectId, ProjectStatus.RECRUITING, ProjectStatus.IN_PROGRESS);
+        projectMemberships.activateWaiting(projectId);
+        notificationService.notifyProjectStart(projectId, project.getTitle());
+    }
 
-
+    private void transition(long projectId, ProjectStatus expected, ProjectStatus next) {
+        if (lifecycle.transition(projectId, expected, next) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서 프로젝트 상태를 변경할 수 없습니다.");
+        }
     }
 
     public PageList<ReviewResponseDto> getPeerReview(Long projectId) {
-        Project project = projectRepository.findById(projectId);
-        List<ReviewResponseDto> reviewResponseDtos = new ArrayList<>();
-        for (Review review : project.getReviews()) {
-            reviewResponseDtos.add(
-                    new ReviewResponseDto(
-                            review.getStar(),
-                            review.getContent()
-                    )
-            );
-        }
-        return new PageList<>(reviewResponseDtos, (long) reviewResponseDtos.size());
-
+        requireStatus(requireParticipant(projectId), ProjectStatus.COMPLETED);
+        List<ReviewResponseDto> reviews = reviewMapper.list(projectId);
+        return new PageList<>(reviews, (long) reviews.size());
     }
 
-    public void peerReview(Long projectId, ReviewContentDto reviewContentDto) throws UserNotFound {
-        User reviewer = userService.getUser();
-        Project project = projectRepository.findById(projectId);
-        Review newReview = Review.builder()
-                .user(reviewer)
-                .project(projectRepository.findById(projectId))
-                .content(reviewContentDto.content())
-                .star(reviewContentDto.star())
-                .build();
+    public void peerReview(Long projectId, ReviewContentDto review) throws UserNotFound {
+        requireStatus(requireParticipant(projectId), ProjectStatus.COMPLETED);
+        if (reviewMapper.create(projectId, userService.getUser().getUserId(), review) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 프로젝트 리뷰를 작성했습니다.");
+        }
+    }
 
-        projectRepository.saveReview(newReview);
-        project.getReviews().add(newReview);
-        reviewer.getMyReviews().add(newReview);
+
+    public Project requireParticipant(Long projectId) {
+        Project project = projectRepository.findById(projectId);
+        if (project == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
+        }
+        Long userId = userService.getUser().getUserId();
+        if (projectMemberships.participantRole(projectId, userId) == null) {
+            throw new AccessDeniedException("프로젝트 참여자만 접근할 수 있습니다.");
+        }
+        return project;
+    }
+
+    private Project requireLockedLeader(Long projectId) {
+        Project project = projectRepository.lockById(projectId);
+        if (project == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
+        }
+        Long userId = userService.getUser().getUserId();
+        if (projectMemberships.participantRole(projectId, userId) != MembershipRole.LEADER) {
+            throw new AccessDeniedException("프로젝트 리더만 상태를 변경할 수 있습니다.");
+        }
+        return project;
+    }
+
+    private void requireStatus(Project project, ProjectStatus expected) {
+        if (project == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없습니다.");
+        }
+        if (project.getProjectStatus() != expected) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 상태에서 프로젝트 상태를 변경할 수 없습니다.");
+        }
+    }
+
+    private long pageOffset(Integer requestedPage) {
+        int page = requestedPage == null ? 0 : requestedPage;
+        if (page < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지 번호는 0 이상이어야 합니다.");
+        }
+        return (long) page * LIST_SIZE;
     }
 }

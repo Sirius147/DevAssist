@@ -2,6 +2,9 @@ package com.sirius.DevMate.config.security.controller;
 
 import com.sirius.DevMate.config.security.jwt.repository.RefreshTokenRepository;
 import com.sirius.DevMate.config.security.jwt.service.JwtTokenService;
+import com.sirius.DevMate.config.security.jwt.service.OAuthLoginExchange;
+import org.springframework.http.CacheControl;
+import java.util.UUID;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,6 +43,23 @@ public class AuthController {
     private final JwtTokenService jwtTokenService;
     private final JwtDecoder jwtDecoder;
     private final RefreshTokenRepository refreshTokenRepository;
+
+    private final OAuthLoginExchange loginExchange;
+
+    @PostMapping("/exchange")
+    public ResponseEntity<Map<String, String>> exchange(@RequestBody ExchangeRequest request) {
+        if (request.code() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "로그인 코드가 필요합니다.");
+        }
+        String accessToken = loginExchange.redeem(request.code());
+        if (accessToken == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인 코드가 만료되었거나 사용되었습니다.");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("access_token", accessToken));
+    }
+
+    public record ExchangeRequest(UUID code) {}
 
     @GetMapping("/first")
     public ResponseEntity<Map<String, Object>> first(

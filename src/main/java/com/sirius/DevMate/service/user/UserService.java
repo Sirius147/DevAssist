@@ -8,11 +8,10 @@ import com.sirius.DevMate.controller.dto.response.*;
 import com.sirius.DevMate.domain.common.project.MembershipStatus;
 import com.sirius.DevMate.domain.common.project.ProjectStatus;
 import com.sirius.DevMate.domain.common.sys.OAuth2Provider;
-import com.sirius.DevMate.domain.common.user.StackType;
 import com.sirius.DevMate.domain.join.Membership;
 import com.sirius.DevMate.domain.project.Project;
-import com.sirius.DevMate.domain.user.Notification;
-import com.sirius.DevMate.domain.user.Stack;
+import com.sirius.DevMate.repository.user.NotificationInboxMapper;
+import com.sirius.DevMate.repository.join.MembershipProjectMapper;
 import com.sirius.DevMate.domain.user.User;
 import com.sirius.DevMate.exception.UserNotFound;
 import com.sirius.DevMate.repository.user.StackRepository;
@@ -30,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +37,8 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final StackRepository stackRepository;
+    private final NotificationInboxMapper notificationInboxMapper;
+    private final MembershipProjectMapper membershipProjects;
 
     // 로그인한 유저 불러오기
     public User getUser() throws UserNotFound {
@@ -84,51 +84,28 @@ public class UserService {
     }
     // 기본 정보 셋팅
     public void setBasic(BasicSetUpDto basicSetUpDto) throws UserNotFound {
-        User user = getUser();
-        user.setNickname(basicSetUpDto.getNickname());
-        user.setRegion(basicSetUpDto.getRegions());
-        user.setSkillLevel(basicSetUpDto.getSkillLevel());
+        userRepository.updateBasic(getUserId(), basicSetUpDto);
     }
     // 추가 정보 셋팅
     public void setDetail(DetailSetUpDto detailSetUpDto) throws UserNotFound {
-        User user = getUser();
-        user.setPreferredAtmosphere(detailSetUpDto.getPreferredAtmosphere());
-        user.setPreferredCollaborateStyle(detailSetUpDto.getCollaborateStyle());
-        user.setPosition(detailSetUpDto.getPosition());
+        userRepository.updateDetail(getUserId(), detailSetUpDto);
     }
 
     public void setStack(List<StackSetUpDto> stackSetUpDtoList) throws UserNotFound {
-        User user = getUser();
-
-        if (stackSetUpDtoList == null) return;
-
-        for (StackSetUpDto s : stackSetUpDtoList) {
-            Stack newStack = Stack.builder()
-                    .stackName(s.getStackName())
-                    .stackType(s.getStackType())
-                    .user(user)
-                    .build();
-            stackRepository.save(newStack);
-            user.getStacks().add(newStack);
+        long userId = getUser().getUserId();
+        if (stackSetUpDtoList == null || stackSetUpDtoList.isEmpty()) {
+            return;
         }
-    }
-
-    public void removeStack(Stack stack) throws UserNotFound {
-        User loginUser = getUser();
-        loginUser.getStacks().remove(stack);
-        stackRepository.deleteByUser(loginUser);
+        stackRepository.lockOwner(userId);
+        for (StackSetUpDto stack : stackSetUpDtoList) {
+            stackRepository.insert(userId, stack.getStackType(), stack.getStackName());
+        }
     }
 
     public MyPageDto getMyPage() throws UserNotFound {
         User loginUser = getUser();
 
-        List<StackResponseDto> stackResponseDtos = new ArrayList<>();
-
-        for (Stack stack : loginUser.getStacks()) {
-            stackResponseDtos.add(new StackResponseDto(stack.getStackType(), stack.getStackName()));
-        }
-
-        return new  MyPageDto(loginUser.getName(),
+        return new MyPageDto(loginUser.getName(),
                 loginUser.getEmail(),
                 loginUser.getNickname(),
                 loginUser.getIntro(),
@@ -138,108 +115,22 @@ public class UserService {
                 loginUser.getPreferredAtmosphere(),
                 loginUser.getPreferredCollaborateStyle(),
                 loginUser.getPosition(),
-                 stackResponseDtos);
+                 stackRepository.findByUser(loginUser.getUserId()));
     }
 
     public void setProfile(UpdateProfileDto updateProfileDto) throws UserNotFound {
-        User user = getUser();
-        user.setNickname(updateProfileDto.nickname());
-        user.setIntro(updateProfileDto.intro());
-        user.setRegion(updateProfileDto.regions());
-        user.setSkillLevel(updateProfileDto.skillLevel());
-        user.setPreferredCollaborateStyle(updateProfileDto.collaborateStyle());
-        user.setPosition(updateProfileDto.position());
+        long userId = getUserId();
+        userRepository.updateProfile(userId, updateProfileDto);
 
-        for (StackSetUpDto stackSetUpDto : updateProfileDto.stackSetUpDtos()) {
-            switch (stackSetUpDto.getStackType()) {
-                case StackType.LANGUAGE -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.LANGUAGE);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.LANGUAGE, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.LANGUAGE)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DB -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DB);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DB, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DB)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.FRAMEWORK -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.FRAMEWORK);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.FRAMEWORK, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.FRAMEWORK)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.IDE -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.IDE);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.IDE, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.IDE)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DEPLOY -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DEPLOY);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DEPLOY, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DEPLOY)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
-                case StackType.DESIGN -> {
-                    Optional<Stack> stack = stackRepository.findSpecificStack(user, StackType.DESIGN);
-                    if (stack.isPresent()) {
-                        stackRepository.setSpecificStack(user, StackType.DESIGN, stackSetUpDto.getStackName());
-                    } else {
-                        Stack newStack = Stack.builder()
-                                .stackType(StackType.DESIGN)
-                                .stackName(stackSetUpDto.getStackName())
-                                .user(user)
-                                .build();
-                        stackRepository.save(newStack);
-                        user.getStacks().add(newStack);
-                    }
-                }
+        var stacks = updateProfileDto.stackSetUpDtos();
+        if (stacks == null || stacks.isEmpty()) {
+            return;
+        }
+        for (StackSetUpDto stack : stacks) {
+            if (stackRepository.updateFirst(userId, stack.getStackType(), stack.getStackName()) == 0) {
+                stackRepository.insert(userId, stack.getStackType(), stack.getStackName());
             }
         }
-
-
     }
 
 //    public List<MembershipDto> getMemberShips() throws UserNotFound {
@@ -259,86 +150,40 @@ public class UserService {
 //    }
 
     public boolean notifyUserNotifications() throws UserNotFound {
-        User loginUser = getUser();
-        List<Notification> notifications = loginUser.getNotifications();
-        for (Notification notification : notifications) {
-            // 안 읽은 알람
-            if (!notification.getChecked()) {
-                return true;
-            }
-        }
-        return  false;
+        return notificationInboxMapper.hasUnread(getUser().getUserId());
     }
 
     public PageList<NotificationDto> getNotification() throws UserNotFound {
-        List<Notification> notifications = getUser().getNotifications();
-        List<NotificationDto> notificationDtos = new ArrayList<>();
-
-        for (Notification notification : notifications) {
-            // 안 읽은 알림
-            if (!notification.getChecked()) {
-
-                notificationDtos.add(new NotificationDto(
-                        notification.getNotificationType(),
-                        notification.getContent(),
-                        notification.getCreatedAt()));
-                // 읽음 처리
-                notification.checked();
-            }
-
-//            } // 읽은 알림 -> 삭제 처리
-//            else {
-//                notificationService.expireNotification(notification);
-//            }
+        long userId = getUser().getUserId();
+        List<NotificationDto> notifications = new ArrayList<>();
+        for (var row : notificationInboxMapper.lockUnread(userId)) {
+            notifications.add(new NotificationDto(row.type(), row.content(), row.createdAt()));
+            notificationInboxMapper.markRead(userId, row.id());
         }
-
-        return new PageList<>(notificationDtos, (long) notificationDtos.size());
+        return new PageList<>(notifications, (long) notifications.size());
     }
 
+
     public void withdrawal() throws UserNotFound {
-        userRepository.delete(getUser());
+        long userId = getUserId();
+        if (userRepository.lockById(userId) == null) {
+            return;
+        }
+        userRepository.deleteStacks(userId);
+        userRepository.deleteNotifications(userId);
+        userRepository.deleteMemberships(userId);
+        userRepository.deleteApplications(userId);
+        userRepository.deleteReviews(userId);
+        userRepository.delete(userId);
     }
 
     public PageList<ParticipatingProjectResponseDto> showParticipatingProjects() throws UserNotFound {
-
-        User loginUser = getUser();
-
-        List<Membership> memberships = loginUser.getMyMemberships();
-        List<ParticipatingProjectResponseDto> participatingProjectResponseDtos = new ArrayList<>();
-        for (Membership membership : memberships) {
-            if ((membership.getMembershipStatus() == MembershipStatus.PARTICIPATION) &&
-                    (membership.getProject().getProjectStatus() == ProjectStatus.IN_PROGRESS)) {
-                participatingProjectResponseDtos.add(new ParticipatingProjectResponseDto(
-                        membership.getProject().getProjectId(),
-                        membership.getProject().getTitle(),
-                        membership.getProject().getShortDescription(),
-                        membership.getProject().getProjectStatus()
-                ));
-            }
-        }
-
-        return new PageList<>(participatingProjectResponseDtos, (long) participatingProjectResponseDtos.size());
+        var rows = membershipProjects.participating(getUser().getUserId());
+        return new PageList<>(rows, (long) rows.size());
     }
 
     public PageList<CompletedProjectResponseDto> showCompletedProjects() throws UserNotFound {
-
-        User loginUser = getUser();
-        List<Membership> memberships = loginUser.getMyMemberships();
-        List<CompletedProjectResponseDto> completedProjectResponseDtos = new ArrayList<>();
-        for (Membership membership : memberships) {
-            if ((membership.getMembershipStatus() == MembershipStatus.PARTICIPATION) &&
-                    (membership.getProject().getProjectStatus() == ProjectStatus.COMPLETED)) {
-                completedProjectResponseDtos.add(new CompletedProjectResponseDto(
-                        membership.getProject().getProjectId(),
-                        membership.getProject().getTitle(),
-                        membership.getProject().getShortDescription(),
-                        membership.getProject().getProjectStatus()
-                ));
-            }
-        }
-
-        return new PageList<>(completedProjectResponseDtos, (long) completedProjectResponseDtos.size());
+        var rows = membershipProjects.completed(getUser().getUserId());
+        return new PageList<>(rows, (long) rows.size());
     }
-
 }
-
