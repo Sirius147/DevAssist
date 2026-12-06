@@ -1,6 +1,7 @@
 package com.sirius.DevMate;
 
 import com.sirius.DevMate.config.security.oauth2.service.SocialUpsertService;
+import com.sirius.DevMate.config.security.jwt.service.JwtTokenService;
 import com.sirius.DevMate.controller.dto.request.UpdateProfileDto;
 import com.sirius.DevMate.repository.user.UserRepository;
 import com.sirius.DevMate.service.user.UserService;
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
@@ -267,7 +269,7 @@ class DevMateApplicationTests {
 
     @Test
     @Transactional
-    void applicantCanSubmitAndCancelAndLeaderApprovalStartsFilledProject() {
+    void applicantCanSubmitAndCancelAndLeaderApprovalStartsFilledProject() throws Exception {
         Project project = persistProject(ProjectStatus.RECRUITING);
         User leader = User.builder().provider(OAuth2Provider.GITHUB).providerId("application-leader")
                 .role("USER").build();
@@ -279,8 +281,18 @@ class DevMateApplicationTests {
 
         long projectId = project.getProjectId();
         try {
+            String bearer = "Bearer " + tokens.issueAccessToken(applicant.getUserId(), "USER");
+            http.perform(get("/main/apply/{projectId}", projectId).header("Authorization", bearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.openings.length()").value(1))
+                    .andExpect(jsonPath("$.openings[0].position").value("FRONTEND"));
+            http.perform(post("/main/apply/{projectId}", projectId).header("Authorization", bearer)
+                            .param("position", "BACKEND").param("content", "Closed position"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("선택한 포지션은 모집이 마감됐습니다."));
             authenticate(applicant);
             applicationService.newApplication(projectId, Position.FRONTEND, "First submission");
+            assertThat(applicationService.eligibility(projectId).openings()).isEmpty();
             long cancelled = applications.listByUser(applicant.getUserId()).getFirst().id();
             applicationService.deleteApplicationByApplicationId(cancelled);
             assertThat(applications.listByUser(applicant.getUserId())).isEmpty();
@@ -292,6 +304,7 @@ class DevMateApplicationTests {
                     .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
 
             authenticate(leader);
+            assertThat(applicationService.eligibility(projectId).reason()).isEqualTo("이미 이 프로젝트의 리더 또는 멤버입니다.");
             applicationService.processApplication(projectId, pending, true);
             assertThat(jdbc.queryForObject("SELECT project_status FROM project WHERE project_id = ?", String.class, projectId))
                     .isEqualTo("IN_PROGRESS");
@@ -386,6 +399,9 @@ class DevMateApplicationTests {
 
     @Autowired
     private MockMvc http;
+
+    @Autowired
+    private JwtTokenService tokens;
 
     @Test
     void deploymentInfoReportsTheConfiguredRevisionWithoutAuthentication() throws Exception {

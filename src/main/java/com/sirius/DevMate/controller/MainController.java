@@ -22,8 +22,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Map;
 
 @Tag(name = "모집과 프로필")
 @SecurityRequirement(name = "bearerAuth")
@@ -51,19 +52,26 @@ public class MainController {
         return projectService.searchProject(projectSearchRequestDto);
     }
 
+    @ResponseBody
     @GetMapping("/apply/{projectId}")
-    public ResponseEntity<Void> applyPage() {
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ApplicationService.ApplicationEligibility applyPage(@PathVariable("projectId") Long projectId) {
+        return applicationService.eligibility(projectId);
     }
 
     @PostMapping("/apply/{projectId}")
-    public ResponseEntity<Void> applyProject(@PathVariable("projectId") Long projectId,
-                                             @RequestParam Position position,
-                                             @RequestParam String content) throws ProjectException, UserNotFound {
-        applicationService.newApplication(projectId, position, content);
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ResponseEntity<?> applyProject(@PathVariable("projectId") Long projectId,
+                                         @RequestParam Position position,
+                                         @RequestParam String content) {
+        try {
+            applicationService.newApplication(projectId, position, content);
+            return ResponseEntity.ok().build();
+        } catch (ResponseStatusException error) {
+            if (error.getStatusCode() == HttpStatus.CONFLICT) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", error.getReason()));
+            }
+            throw error;
+        }
     }
-
 
     @ResponseBody
     @GetMapping("/my-page")
