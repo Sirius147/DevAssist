@@ -1,4 +1,4 @@
-# DevMate 데모 배포
+# DevAssist 데모 배포
 
 ## 백엔드
 
@@ -27,7 +27,7 @@ Vercel에서 DevMate-frontend 저장소를 가져오고, 빌드 환경 변수 VI
 
 ## 서버 없는 초기 데모 · Render Blueprint + Vercel
 
-Render의 Blueprint에서 `modernization` 브랜치의 `render.yaml`을 선택합니다. Docker API, PostgreSQL 17, Redis 호환 Key Value를 같은 리전에 생성합니다. Web 서비스는 GitHub CI 검증이 통과한 변경을 배포하며, 배포 상태는 Actuator로 확인합니다. GitHub Actions의 GHCR 이미지는 별도 배포 대체 경로로 유지합니다.
+신규 Render Blueprint는 운영 브랜치 `main`의 `render.yaml`로 연결합니다. 기존 운영 서비스와 Blueprint도 `main`을 사용합니다. Docker API, PostgreSQL 17, Redis 호환 Key Value를 같은 리전에 생성합니다. Web 서비스는 GitHub CI 검증이 통과한 변경을 배포하며, 배포 상태는 Actuator로 확인합니다. GitHub Actions의 GHCR 이미지는 별도 배포 대체 경로로 유지합니다.
 
 무료 구성은 기능 확인용입니다. 무료 PostgreSQL이 30일 후 만료되고 웹 서버는 유휴 시 중단될 수 있습니다. Render에 저장한 OAuth 자격 증명은 백엔드 전용으로 관리합니다. RAG 데모가 필요하면 배포 후 비밀 환경 변수와 pgvector를 활성화합니다. [Render 무료 플랜](https://render.com/docs/free) · [Render Blueprint](https://render.com/docs/blueprint-spec)
 
@@ -52,3 +52,14 @@ if ($health.status -ne 'UP' -or $revision -ne $expected) {
 ```
 
 `main`으로 브랜치를 전환한 뒤에는 `origin/main`의 커밋과 비교합니다.
+
+## 백엔드 GitHub 저장소 이름 변경
+
+제품명은 DevAssist이고 현재 백엔드 원격 저장소는 Sirius147/DevMate입니다. 이 저장소만 DevAssist로 변경하더라도 GitHub의 기존 저장소 URL과 Git 작업은 새 주소로 리다이렉트됩니다. 현재 CI는 저장소 이름을 지정해 가져오는 자체 액션을 사용하지 않습니다. 프론트엔드 Vercel 프로젝트는 별도 DevMate-frontend 저장소의 main에 연결되어 있습니다.
+
+1. GitHub에서 백엔드 저장소 이름을 변경한 뒤 로컬 백엔드의 origin과 README·사이트·Notion의 GitHub 링크를 새 주소로 갱신합니다. 기존 이름을 다른 저장소에 재사용하면 리다이렉트가 끊깁니다.
+2. 기존 Render 서비스의 Git 연결과 Blueprint의 연결을 각각 확인합니다. 두 설정 모두 새 저장소의 main을 바라봐야 합니다. 새 이름에서 CI 실행을 확인하고 자동 배포 완료 뒤 /actuator/info의 커밋을 비교합니다. 연결이 끊겼을 경우 기존 Render 서비스의 Git 연결을 갱신합니다.
+3. 현재 프론트엔드 저장소와 운영 호스트를 유지하면 Vercel Git 연결, 프론트엔드 API 주소, CORS Origin과 OAuth 콜백 주소는 동일합니다. 프론트엔드 저장소 이름도 별도로 바꿀 경우 Vercel Git 연결을 확인합니다.
+4. 수동 이미지 게시 워크플로는 GITHUB_REPOSITORY에서 이미지 이름을 만들므로, 백엔드 저장소 이름 변경 후 GHCR의 이미지 경로는 ghcr.io/sirius147/devassist-backend로 바뀝니다. 해당 이미지를 가져오는 소비자가 있다면 경로와 패키지 권한을 점검합니다. 현재 Render는 Git 저장소에서 Dockerfile을 빌드합니다.
+
+[GitHub 저장소 이름 변경](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository) · [Render Git 연결](https://render.com/docs/git-provider) · [Vercel Git 설정](https://vercel.com/docs/project-configuration/git-settings)

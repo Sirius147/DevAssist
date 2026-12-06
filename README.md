@@ -2,7 +2,7 @@
 
 DevAssist는 사이드 프로젝트 팀의 모집과 협업을 한곳에서 관리하는 웹 애플리케이션입니다. 리더는 포지션별 팀원을 모집하고 지원서를 승인합니다. 참여자는 API 명세, 할 일, WBS를 관리하고 프로젝트 자료를 바탕으로 질문할 수 있습니다.
 
-[운영 데모](https://devmate-frontend-ten.vercel.app/) · [Swagger UI](https://devmate-api-demo.onrender.com/swagger-ui/index.html) · [Vue 프론트엔드](https://github.com/Sirius147/DevMate-frontend) · [프로젝트 소개 PDF](docs/DevAssist-Overview.pdf)
+[운영 데모](https://devmate-frontend-ten.vercel.app/) · [Notion 소개](https://palm-stem-978.notion.site/DevAssist-42ec1d551b8381ad8111e594d804e7db) · [Swagger UI](https://devmate-api-demo.onrender.com/swagger-ui/index.html) · [Vue 프론트엔드](https://github.com/Sirius147/DevMate-frontend) · [프로젝트 소개 PDF](docs/DevAssist-Overview.pdf)
 
 ## 주요 기능
 
@@ -13,6 +13,8 @@ DevAssist는 사이드 프로젝트 팀의 모집과 협업을 한곳에서 관�
 | 참여자 | API 명세·할 일·프로젝트 자료 관리, 문서 근거 질의와 출처 확인, 완료 후 동료 리뷰 작성 |
 
 정원까지 승인하면 프로젝트가 자동으로 시작되고 대기 중인 멤버가 참여자로 전환됩니다. 리더는 정원이 차기 전에 프로젝트를 시작할 수도 있습니다. 승인, 인원 변경, 참여 전환은 같은 트랜잭션에서 처리합니다.
+
+로그인 후 전체 이메일 주소로 사용자를 검색하고 공개 프로필을 열 수 있습니다. 프로젝트 상세에서 팀장과 이미 참여 중이거나 시작을 기다리는 팀원의 목록을 확인합니다. 지원자 목록은 리더만 봅니다.
 
 ## 아키텍처
 
@@ -38,6 +40,8 @@ flowchart LR
 ## 프로젝트 문서 질의응답
 
 검색 대상은 해당 프로젝트의 개요, API 명세, 할 일과 사용자가 등록한 요구사항·WBS·회의록·지침입니다. 기본 검색은 BM25를 사용합니다. 벡터 검색을 켜면 pgvector 유사도 결과를 RRF로 합칩니다. 답변에 근거 문서가 표시되며, 근거가 부족하면 관련 자료를 추가하거나 질문을 구체화하도록 안내합니다. 운영 환경의 답변 생성은 OpenAI 설정과 생성 옵션으로 제어합니다.
+
+전체 API 목록 요청은 프로젝트에 등록된 명세를 직접 조회합니다. 5개 명세가 있는 평가에서 기존 상위 검색 근거는 3개였고, 이 경로는 5개 전체와 항목별 출처를 반환했습니다. [질의 의도 실험과 에이전트 확장 검토](docs/RAG_INTENT_ROUTING.md)
 
 합성 문서 4개와 질문 5개로 검색 정책을 비교했습니다. 답변이 가능한 4개 질문에서 필수 사실 충족과 올바른 출처 표시는 초기 BM25 정책의 **2/4**에서 하이브리드 정책의 **4/4**로 개선됐습니다. 같은 실험에서 평균 응답은 **1,270ms에서 2,044ms**로 늘었습니다. 개선 정책은 청크 1,200자, 겹침 120자, 최대 근거 3개를 사용합니다. [평가 데이터·정책·측정 범위](docs/RAG_EVALUATION.md)
 

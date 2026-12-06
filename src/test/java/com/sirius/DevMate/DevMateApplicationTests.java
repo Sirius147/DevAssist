@@ -404,6 +404,96 @@ class DevMateApplicationTests {
     private JwtTokenService tokens;
 
     @Test
+    @Transactional
+    void memberDirectoryMatchesOnlyUniqueExactEmailAndReturnsPublicFields() throws Exception {
+        User member = directoryUser("directory-member", "Team.Member@example.test", "공유멤버");
+        String bearer = "Bearer " + tokens.issueAccessToken(member.getUserId(), "USER");
+
+        http.perform(post("/members/search").contentType("application/json")
+                        .content("{\"email\":\"team.member@example.test\"}"))
+                .andExpect(status().isUnauthorized());
+        http.perform(get("/members/{userId}", member.getUserId()))
+                .andExpect(status().isUnauthorized());
+        http.perform(post("/members/search").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"email\":\" TEAM.MEMBER@EXAMPLE.TEST \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(member.getUserId()))
+                .andExpect(jsonPath("$.nickname").value("공유멤버"))
+                .andExpect(jsonPath("$.email").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.providerId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.provider").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.role").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.name").doesNotHaveJsonPath());
+        http.perform(get("/members/{userId}", member.getUserId()).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("공유멤버"))
+                .andExpect(jsonPath("$.email").doesNotHaveJsonPath());
+        http.perform(get("/members/{userId}", Long.MAX_VALUE).header("Authorization", bearer))
+                .andExpect(status().isNotFound());
+        http.perform(post("/members/search").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"email\":\"member@example.test\"}"))
+                .andExpect(status().isNotFound());
+        http.perform(post("/members/search").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"email\":\"team.member\"}"))
+                .andExpect(status().isBadRequest());
+
+        directoryUser("directory-ambiguous", "team.member@example.test", "동일주소");
+        http.perform(post("/members/search").header("Authorization", bearer).contentType("application/json")
+                        .content("{\"email\":\"TEAM.MEMBER@EXAMPLE.TEST\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    void teamDirectoryShowsApprovedRosterAndKeepsPendingApplicantsLeaderOnly() throws Exception {
+        Project project = persistProject(ProjectStatus.RECRUITING);
+        User leader = directoryUser("team-directory-leader", "team-leader@example.test", "데모리더");
+        User member = directoryUser("team-directory-member", "team-active@example.test", "데모멤버");
+        User waiting = directoryUser("team-directory-waiting", "team-waiting@example.test", "대기멤버");
+        User dropped = directoryUser("team-directory-dropped", "team-dropped@example.test", "탈퇴멤버");
+        User pending = directoryUser("team-directory-pending", "team-pending@example.test", "미심사멤버");
+        long projectId = project.getProjectId();
+        memberProjects.create(projectId, member.getUserId(), MembershipRole.MEMBER, MembershipStatus.PARTICIPATION);
+        memberProjects.create(projectId, leader.getUserId(), MembershipRole.LEADER, MembershipStatus.PARTICIPATION);
+        memberProjects.create(projectId, waiting.getUserId(), MembershipRole.MEMBER, MembershipStatus.WAITING);
+        memberProjects.create(projectId, dropped.getUserId(), MembershipRole.MEMBER, MembershipStatus.DROP);
+        applications.submit(projectId, pending.getUserId(), Position.FRONTEND, "팀 참여 신청");
+        String bearer = "Bearer " + tokens.issueAccessToken(pending.getUserId(), "USER");
+
+        http.perform(get("/projects/{projectId}/team", projectId))
+                .andExpect(status().isUnauthorized());
+        http.perform(get("/projects/{projectId}/team", projectId).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].nickname").value("데모리더"))
+                .andExpect(jsonPath("$[0].membershipRole").value("LEADER"))
+                .andExpect(jsonPath("$[0].membershipStatus").value("PARTICIPATION"))
+                .andExpect(jsonPath("$[1].nickname").value("데모멤버"))
+                .andExpect(jsonPath("$[1].membershipRole").value("MEMBER"))
+                .andExpect(jsonPath("$[2].nickname").value("대기멤버"))
+                .andExpect(jsonPath("$[2].membershipStatus").value("WAITING"))
+                .andExpect(jsonPath("$[*].email").doesNotHaveJsonPath());
+        http.perform(get("/projects/{projectId}/team", Long.MAX_VALUE).header("Authorization", bearer))
+                .andExpect(status().isNotFound());
+
+        String applicationsUrl = "/my-project/recruiting/{projectId}/applications";
+        http.perform(get(applicationsUrl, projectId).header("Authorization", bearer))
+                .andExpect(status().isForbidden());
+        String leaderBearer = "Bearer " + tokens.issueAccessToken(leader.getUserId(), "USER");
+        http.perform(get(applicationsUrl, projectId).header("Authorization", leaderBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].userId").value(pending.getUserId()))
+                .andExpect(jsonPath("$.content[0].email").doesNotHaveJsonPath());
+    }
+
+    private User directoryUser(String providerId, String email, String nickname) {
+        User user = User.builder().provider(OAuth2Provider.GITHUB).providerId(providerId)
+                .email(email).nickname(nickname).role("USER").build();
+        persistUser(user);
+        return user;
+    }
+
+    @Test
     void deploymentInfoReportsTheConfiguredRevisionWithoutAuthentication() throws Exception {
         http.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
