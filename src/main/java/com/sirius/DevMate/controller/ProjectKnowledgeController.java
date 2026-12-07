@@ -40,8 +40,10 @@ public class ProjectKnowledgeController {
 
     @PostMapping("/answer")
     public ProjectAnswerService.Answer answer(@PathVariable long projectId,
-                                               @Valid @RequestBody SearchRequest request) {
-        return answers.answer(projectId, request.query());
+                                               @Valid @RequestBody AnswerRequest request) {
+        var previous = request.previous();
+        return answers.answer(projectId, request.query(), previous == null ? null
+                : new ProjectAnswerService.PreviousTurn(previous.question(), previous.answer()));
     }
 
     @GetMapping("/documents")
@@ -69,4 +71,9 @@ public class ProjectKnowledgeController {
     }
 
     public record SearchRequest(@NotBlank @Size(max = 1000) String query) {}
+
+    public record AnswerRequest(@NotBlank @Size(max = 1000) String query, @Valid PreviousTurnRequest previous) {}
+
+    public record PreviousTurnRequest(@NotBlank @Size(max = 1000) String question,
+                                      @NotBlank @Size(max = 2000) String answer) {}
 }

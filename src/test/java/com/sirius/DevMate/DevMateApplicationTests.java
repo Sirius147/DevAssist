@@ -642,7 +642,7 @@ class DevMateApplicationTests {
 
     @Test
     @Transactional
-    void projectParticipantsCanManageAndSearchKnowledgeDocuments() {
+    void projectParticipantsCanManageAndSearchKnowledgeDocuments() throws Exception {
         Project project = persistProject();
         User owner = User.builder().provider(OAuth2Provider.GITHUB).providerId("knowledge-owner").role("USER").build();
         User outsider = User.builder().provider(OAuth2Provider.GITHUB).providerId("knowledge-outsider").role("USER").build();
@@ -664,6 +664,20 @@ class DevMateApplicationTests {
             assertThat(projectSources.retrieve(projectId, "마일스톤 계획"))
                     .hasSizeGreaterThan(1)
                     .allMatch(source -> source.id().startsWith("document:" + docId + ":"));
+            String endpoint = "/my-project/participation/{projectId}/knowledge/answer";
+            String payload = """
+                    {"query":"마일스톤 계획은?","previous":{"question":"프로젝트 일정이 있어요?","answer":"계획 문서가 있습니다."}}
+                    """;
+            http.perform(post(endpoint, projectId).header("Authorization",
+                            "Bearer " + tokens.issueAccessToken(owner.getUserId(), "USER"))
+                            .contentType("application/json").content(payload))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.mode").value("EXCERPTS"));
+            http.perform(post(endpoint, projectId).header("Authorization",
+                            "Bearer " + tokens.issueAccessToken(outsider.getUserId(), "USER"))
+                            .contentType("application/json").content(payload))
+                    .andExpect(status().isForbidden());
+            authenticate(owner);
             var changed = new com.sirius.DevMate.controller.dto.request.KnowledgeDocumentRequest(
                     document.category(), document.title(), "다음 단계는 데이터 정합성 점검입니다.");
             knowledge.update(projectId, docId, changed);

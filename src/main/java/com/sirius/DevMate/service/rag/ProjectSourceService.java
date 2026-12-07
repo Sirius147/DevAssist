@@ -16,7 +16,8 @@ import java.util.Objects;
 @RequiredArgsConstructor
 @Slf4j
 public class ProjectSourceService {
-    private static final int TOP_K = 3;
+    private static final int CANDIDATES = 8;
+    private static final int TOP_K = 5;
 
     private final ProjectService projects;
     private final ProjectRetrieval retrieval;
@@ -28,17 +29,17 @@ public class ProjectSourceService {
 
     public List<ProjectSource> retrieve(long projectId, String query) {
         List<ProjectSource> sources = collect(projectId);
-        List<ProjectSource> lexical = retrieval.bm25(query, sources, TOP_K);
+        List<ProjectSource> lexical = retrieval.bm25(query, sources, CANDIDATES);
         EmbeddingModel embeddingModel = embeddingModels.getIfAvailable();
         if (embeddingModel == null) {
-            return lexical;
+            return lexical.stream().limit(TOP_K).toList();
         }
         try {
-            var semantic = vectorRetrieval.search(projectId, embeddingModel, query, sources, TOP_K);
+            var semantic = vectorRetrieval.search(projectId, embeddingModel, query, sources, CANDIDATES);
             return retrieval.reciprocalRankFusion(List.of(lexical, semantic), TOP_K);
         } catch (RuntimeException ex) {
             log.warn("Project vector retrieval failed: {}", ex.getClass().getSimpleName());
-            return lexical;
+            return lexical.stream().limit(TOP_K).toList();
         }
     }
 
