@@ -85,7 +85,7 @@ class ProjectApiInventoryTest {
                 .title("시설 지도").projectStatus(ProjectStatus.IN_PROGRESS).currentSize(2).recruitSize(3).build());
         when(knowledge.list(PROJECT_ID)).thenReturn(List.of());
 
-        var legacyEvidence = sourceService().retrieve(PROJECT_ID, question);
+        var legacyEvidence = new ProjectRetrieval().bm25(question, sourceService().collect(PROJECT_ID), 3);
         assertThat(legacyEvidence).hasSize(3).allMatch(source -> source.id().startsWith("api:"));
 
         beans.addBean("chat", chat);

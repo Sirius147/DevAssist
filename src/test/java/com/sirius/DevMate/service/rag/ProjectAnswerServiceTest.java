@@ -13,6 +13,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +56,24 @@ class ProjectAnswerServiceTest {
     void usableEvidenceIsReturnedWhenGenerationIsDisabled() {
         when(sources.retrieve(1, "시설 목록")).thenReturn(List.of(api));
         assertThat(service().answer(1, "시설 목록").text()).contains("[api:10]", "GET /api/facilities");
+    }
+
+    @Test
+    void followsConversationWithoutUsingItAsSearchEvidence() {
+        beans.addBean("model", model);
+        String question = "그 API의 경로는?";
+        when(sources.retrieve(1, question)).thenReturn(List.of(api));
+        when(model.call(any(Prompt.class))).thenReturn(response("GET /api/facilities [api:10]"));
+        var prompt = org.mockito.ArgumentCaptor.forClass(Prompt.class);
+
+        var result = service().answer(1, question,
+                new ProjectAnswerService.PreviousTurn("시설 목록이 있나요?", "시설 목록 API가 있습니다. [api:999]"));
+
+        verify(sources).retrieve(1, question);
+        verify(model).call(prompt.capture());
+        assertThat(prompt.getValue().getUserMessage().getText()).contains(
+                "PRIOR CONVERSATION", "시설 목록이 있나요?", "QUESTION\n" + question, "SOURCES\n[api:10]");
+        assertThat(result.sources()).containsExactly(new ProjectAnswerService.SourceReference("api:10", "시설 목록"));
     }
 
     private ProjectAnswerService service() {
