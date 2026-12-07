@@ -10,4 +10,4 @@
 | 문서 | 프로젝트 소개 README, 아키텍처·유스케이스·서비스 흐름 Mermaid, 5쪽 PDF와 운영 캡처 5장을 작성했다. |
 | 배포 | Vercel과 Render가 운영 중이다. 배포 커밋은 Actuator info에서 확인한다. 병합 및 배포 전환 이력은 GitHub PR과 Render 배포 이력에서 확인한다. |
 
-[공개 DevAssist](https://devmate-frontend-ten.vercel.app/) · [백엔드 상태](https://devmate-api-demo.onrender.com/actuator/health) · [PR](https://github.com/Sirius147/DevAssist/pull/1) · [작업 기록](WORK_LOG.md)
+[공개 DevAssist](https://devmate-frontend-ten.vercel.app/) · [백엔드 상태](https://devmate-api-demo.onrender.com/actuator/health) · [PR](https://github.com/Sirius147/DevAssist/pull/1)
